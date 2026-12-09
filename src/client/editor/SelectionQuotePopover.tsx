@@ -21,16 +21,8 @@ interface CapturedSelection {
 }
 
 const POPOVER_WIDTH = 340
-const POPOVER_ESTIMATED_HEIGHT = 178
+const POPOVER_ESTIMATED_HEIGHT = 200
 const MARGIN = 12
-
-const PRESETS = [
-  { zh: '润色表达', en: 'Polish wording', promptZh: '请润色选中内容，使其更准确流畅。', promptEn: 'Polish the selected passage for clarity and flow.' },
-  { zh: '精简压缩', en: 'Make concise', promptZh: '请精简选中内容，保留核心要点。', promptEn: 'Condense the selected passage while keeping key points.' },
-  { zh: '补充细节', en: 'Expand detail', promptZh: '请补充完善选中部分的细节与说明。', promptEn: 'Expand the selected section with clearer detail.' },
-  { zh: '转为表格', en: 'To table', promptZh: '请将选中内容整理为清晰的 Markdown 表格。', promptEn: 'Convert the selected content into a clean Markdown table.' },
-  { zh: '翻译', en: 'Translate', promptZh: '请将选中内容翻译为流畅的英文（如为英文则译为中文）。', promptEn: 'Translate the selected content cleanly.' },
-] as const
 
 export function SelectionQuotePopover({
   editor,
@@ -43,7 +35,7 @@ export function SelectionQuotePopover({
   const [captured, setCaptured] = useState<CapturedSelection | null>(null)
   const [instruction, setInstruction] = useState('')
   const popoverRef = useRef<HTMLDivElement | null>(null)
-  const inputRef = useRef<HTMLInputElement | null>(null)
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null)
   const isInteractingRef = useRef(false)
   const pointerDownRef = useRef(false)
   const rafIdRef = useRef<number | null>(null)
@@ -190,8 +182,8 @@ export function SelectionQuotePopover({
     }
   }, [captured, instruction, onQuoteToChat, dismiss])
 
-  const handleInputKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+  const handleTextareaKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
       event.preventDefault()
       submitQuote()
     } else if (event.key === 'Escape') {
@@ -239,35 +231,25 @@ export function SelectionQuotePopover({
       </div>
 
       <div className={css.quotePreviewText} title={captured.text}>
-        {captured.text}
+        <span className={css.quotePreviewClamp}>{captured.text}</span>
       </div>
 
-      <div className={css.presetRow}>
-        {PRESETS.map((preset) => (
-          <button
-            key={preset.en}
-            type="button"
-            className={css.presetChip}
-            onClick={() => {
-              setInstruction(L(preset.promptZh, preset.promptEn))
-              inputRef.current?.focus()
-            }}
-          >
-            {L(preset.zh, preset.en)}
-          </button>
-        ))}
-      </div>
+      <textarea
+        ref={textareaRef}
+        rows={3}
+        className={css.quoteTextarea}
+        value={instruction}
+        onChange={e => { setInstruction(e.target.value) }}
+        onKeyDown={handleTextareaKeyDown}
+        placeholder={L('输入修改意见（可选，Enter 代入，Shift+Enter 换行）…', 'Describe how to adjust this (optional, Enter to quote, Shift+Enter for newline)…')}
+      />
 
-      <div className={css.quoteInputRow}>
-        <input
-          ref={inputRef}
-          type="text"
-          className={css.quoteInput}
-          value={instruction}
-          onChange={e => { setInstruction(e.target.value) }}
-          onKeyDown={handleInputKeyDown}
-          placeholder={L('输入修改意见（可选）…', 'Describe how to adjust this (optional)…')}
-        />
+      <div className={css.quoteFooter}>
+        <div className={css.quoteHint}>
+          {canQuote
+            ? L('代入左侧主会话输入框，确认后再发送', 'Inserts into main chat composer to review and send')
+            : L('当前会话输入框暂不可用', 'Main chat composer is unavailable')}
+        </div>
         <button
           type="button"
           className={css.primaryBtn}
@@ -277,12 +259,6 @@ export function SelectionQuotePopover({
         >
           {L('引用到对话', 'Quote to Chat')}
         </button>
-      </div>
-
-      <div className={css.quoteHint}>
-        {canQuote
-          ? L('将代入左侧主会话输入框，确认后再点击发送', 'Inserts into the main chat composer for you to review and send')
-          : L('当前会话输入框暂不可用', 'Main chat composer is currently unavailable')}
       </div>
     </div>
   )
