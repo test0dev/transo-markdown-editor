@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Transo Plugin Template",
+    "description": "Standard open-source template for building Transo DeepSeek Harness (DSH) plugins with pnpm, tsdown, and pre-commit verification hooks.",
+    "detail": "README_en.md"
+  }
+}

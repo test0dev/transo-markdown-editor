@@ -1,0 +1,5 @@
+- insert:
+    - id: transo-plugin-template
+      name: '@transo/transo-plugin-template'
+      config:
+        enabled: true

@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Transo 插件模板",
+    "description": "Transo DeepSeek Harness (DSH) 开源插件统一标准模板，内置 pnpm、tsdown 构建配置与 pre-commit 校验钩子。",
+    "detail": "README.md"
+  }
+}
