@@ -1,26 +1,19 @@
-# Transo Plugin Template
+# @transo/transo-markdown-editor
 
-English | [中文](README.md)
+A standalone, zero-kernel-modification right-sidebar **Tiptap Markdown Editor** plugin for DeepSeek Harness (DSH).
 
-The unified open-source standard template repository for all Transo DeepSeek Harness (DSH) plugins.
+## Highlights
 
-## Standard Conventions
-
-- **Open Source**: Public GitHub repository, MIT `LICENSE`, and `package.json` must never set `"private": true`.
-- **Package Manager**: **`pnpm`** only (`pnpm-lock.yaml`).
-- **Build Command**: **`pnpm build`** (`tsdown`), outputting `lib/index.js` (host entry) and `lib/client.js` (browser client entry).
-- **Committed Build Output**: `lib/index.js` and required build artifacts under `lib/` must be committed to Git. Never ignore `lib/` in `.gitignore`.
-- **Strict Version Bump**: Start at `0.1.0`. Every releasable update must bump `package.json` `version` to a strictly higher stable SemVer (default `+0.0.1`, or an explicitly chosen higher `X.Y.Z`).
-- **Built-in Pre-Commit Hook**: `pnpm install` automatically configures `.githooks/pre-commit` to enforce `pnpm build`, `pnpm typecheck`, `pnpm test`, up-to-date staged `lib/` outputs, open-source fields, and version bump checks.
-
-## Scaffolding with Gemini / Codex
-
-Reference `@transo-plugin-template` (or `https://github.com/test0dev/transo-plugin-template`) before describing your plugin requirements so the agent inherits the layout, build configuration, hooks, and [AGENTS.md](AGENTS.md) rules.
+- **Main Chat on the Left + Dedicated Markdown Studio on the Right**: Registers its own right-sidebar tab (`sidebarRightTabs`) and a one-click `Markdown` button in the conversation header bar — completely independent of the built-in document preview, enabling direct in-place saving with zero flicker on both vanilla DSH and Transo DSH.
+- **Full Tiptap Scientific Markdown Support**: GFM tables, KaTeX inline & block math (with click-to-edit LaTeX bar and currency-safe tokenization), task lists, highlights, lossless `<sub>`/`<sup>`, code blocks, and workspace-relative local images.
+- **Selection Floating Quote Popover**: Selecting any text pops up a compact floating card with file/line-range detection, quick edit chips, and an optional adjustment note input. Clicking **Quote to Chat** inserts a native DSH Quote chip + instruction into the main session composer so you can review and send manually.
+- **Flicker-Free Bidirectional Sync**: Atomic writes with optimistic version checks, self-write echo suppression on the Host watcher, and live SSE refresh when the AI agent edits the file on disk.
 
 ## Development
 
-```sh
+```bash
 pnpm install
+pnpm hooks
 pnpm build
 pnpm typecheck
 pnpm test

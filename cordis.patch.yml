@@ -1,5 +1,4 @@
 - insert:
-    - id: transo-plugin-template
-      name: '@transo/transo-plugin-template'
-      config:
-        enabled: true
+    - id: transo-markdown-editor
+      name: '@transo/transo-markdown-editor'
+      config: {}

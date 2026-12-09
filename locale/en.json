@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "Transo Plugin Template",
-    "description": "Standard open-source template for building Transo DeepSeek Harness (DSH) plugins with pnpm, tsdown, and pre-commit verification hooks.",
-    "detail": "README_en.md"
+    "title": "Markdown Editor",
+    "description": "Dedicated right-sidebar Tiptap Markdown editor with live workspace sync and selection quote-to-chat.",
+    "detail": "Edit workspace Markdown files side-by-side with the main conversation using Tiptap (GFM tables, KaTeX math, images, task lists). Select any text to quote it with edit notes directly into the chat composer."
   }
 }

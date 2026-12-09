@@ -1,15 +1,14 @@
 import { readFileSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import { isBuiltin } from 'node:module'
+import { basename, dirname, resolve as resolvePath } from 'node:path'
+import { transform } from 'lightningcss'
 import { defineConfig, type UserConfig } from 'tsdown'
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as {
   name: string
 }
 
-/**
- * Shared browser platform modules provided by DSH via window.__ModuleLoader__.
- * Keep these external so the plugin shares the host's React, Cordis, and UI runtime.
- */
 const CLIENT_PLATFORM_MODULES = [
   'react',
   'react/jsx-runtime',
@@ -40,6 +39,71 @@ const clientPurityGate = {
       `Client bundle purity violation: "${source}" is not in CLIENT_PLATFORM_MODULES. ` +
       'Use injected Cordis ctx services or add only verified platform modules.',
     )
+  },
+}
+
+const CSS_MODULE_PREFIX = '\0md-css-mod:'
+const CSS_RAW_PREFIX = '\0md-css-raw:'
+const CSS_VIRTUAL_SUFFIX = '.mjs'
+
+function styleInjectionModule(tagId: string, css: string, classMap?: Record<string, string>): string {
+  const lines = [
+    `const css = ${JSON.stringify(css)};`,
+    `const tagId = ${JSON.stringify(tagId)};`,
+    "if (typeof document !== 'undefined' && document.querySelector('style[data-plugin-css=' + JSON.stringify(tagId) + ']') === null) {",
+    "  const tag = document.createElement('style');",
+    `  tag.dataset.plugin = ${JSON.stringify(pkg.name)};`,
+    '  tag.dataset.pluginCss = tagId;',
+    '  tag.textContent = css;',
+    '  document.head.appendChild(tag);',
+    '}',
+  ]
+  if (classMap !== undefined) {
+    lines.push(`export default ${JSON.stringify(classMap)};`)
+  }
+  return lines.join('\n')
+}
+
+const cssPlugin = {
+  name: 'transo-markdown-css',
+  resolveId(source: string, importer: string | undefined) {
+    if (source.endsWith('.module.css')) {
+      const abs = importer === undefined ? source : resolvePath(dirname(importer), source)
+      return CSS_MODULE_PREFIX + abs + CSS_VIRTUAL_SUFFIX
+    }
+    if (source.endsWith('.css')) {
+      const abs = importer === undefined ? source : resolvePath(dirname(importer), source)
+      return CSS_RAW_PREFIX + abs + CSS_VIRTUAL_SUFFIX
+    }
+    return null
+  },
+  async load(this: { addWatchFile(file: string): void }, id: string) {
+    if (id.startsWith(CSS_MODULE_PREFIX)) {
+      const fileId = id.slice(CSS_MODULE_PREFIX.length, -CSS_VIRTUAL_SUFFIX.length)
+      this.addWatchFile(fileId)
+      const { code, exports: cssExports } = transform({
+        filename: fileId,
+        code: await readFile(fileId),
+        cssModules: { pattern: 'tme_[hash]_[local]' },
+        minify: true,
+      })
+      const classMap: Record<string, string> = {}
+      for (const [local, exp] of Object.entries(cssExports ?? {}).sort(([a], [b]) => (a < b ? -1 : 1))) {
+        classMap[local] = exp.name
+      }
+      return styleInjectionModule(`${pkg.name}/${basename(fileId)}`, code.toString(), classMap)
+    }
+    if (id.startsWith(CSS_RAW_PREFIX)) {
+      const fileId = id.slice(CSS_RAW_PREFIX.length, -CSS_VIRTUAL_SUFFIX.length)
+      this.addWatchFile(fileId)
+      const { code } = transform({
+        filename: fileId,
+        code: await readFile(fileId),
+        minify: true,
+      })
+      return styleInjectionModule(`${pkg.name}/${basename(fileId)}`, code.toString())
+    }
+    return null
   },
 }
 
@@ -82,7 +146,7 @@ const clientConfig: UserConfig = {
     'process.env': '{}',
     'process.env.NODE_ENV': JSON.stringify(process.env.NODE_ENV ?? 'production'),
   },
-  plugins: [clientPurityGate],
+  plugins: [clientPurityGate, cssPlugin],
   deps: {
     neverBundle: isClientPlatformModule,
     alwaysBundle: (specifier: string) => !isClientPlatformModule(specifier),

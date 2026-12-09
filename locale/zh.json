@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "Transo 插件模板",
-    "description": "Transo DeepSeek Harness (DSH) 开源插件统一标准模板，内置 pnpm、tsdown 构建配置与 pre-commit 校验钩子。",
-    "detail": "README.md"
+    "title": "Markdown 编辑器",
+    "description": "左侧对话 + 右侧专属 Tiptap Markdown 编辑区，支持实时落盘同步与选中文本引用到主会话。",
+    "detail": "独立于原生预览的右侧专属 Markdown 工作区，基于 Tiptap 完整支持 GFM 表格、KaTeX 公式、图片、任务列表与自动保存；选中任意文本即可弹出悬浮框补充修改意见，以原生引用方式代入左侧主会话输入框。"
   }
 }

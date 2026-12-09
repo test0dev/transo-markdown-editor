@@ -1,0 +1,72 @@
+export const PLUGIN_ID = 'transo-markdown-editor'
+export const PACKAGE_ID = '@transo/transo-markdown-editor'
+export const TAB_KIND = 'transo-markdown-editor'
+
+export const ROUTES = {
+  files: '/api/transo-markdown-editor/files',
+  read: '/api/transo-markdown-editor/read',
+  write: '/api/transo-markdown-editor/write',
+  asset: '/api/transo-markdown-editor/asset',
+  events: '/api/transo-markdown-editor/events',
+} as const
+
+export interface MarkdownFileEntry {
+  readonly path: string
+  readonly name: string
+  readonly directory: string
+  readonly mtimeMs: number
+  readonly bytes: number
+}
+
+export interface FileListData {
+  readonly workspaceRoot: string
+  readonly files: readonly MarkdownFileEntry[]
+  readonly truncated: boolean
+}
+
+export interface FileReadData {
+  readonly path: string
+  readonly absolutePath: string
+  readonly name: string
+  readonly content: string
+  readonly version: string
+  readonly mtimeMs: number
+  readonly bytes: number
+}
+
+export interface FileWriteRequest {
+  readonly sessionId: string
+  readonly path: string
+  readonly content: string
+  readonly expectedVersion?: string
+  readonly create?: boolean
+}
+
+export interface FileWriteData {
+  readonly path: string
+  readonly absolutePath: string
+  readonly version: string
+  readonly mtimeMs: number
+  readonly bytes: number
+}
+
+export interface ApiError {
+  readonly code: string
+  readonly message: string
+  readonly currentVersion?: string
+}
+
+export type ApiEnvelope<T> =
+  | { readonly ok: true; readonly data: T }
+  | { readonly ok: false; readonly error: ApiError }
+
+export type MarkdownSseEvent =
+  | { readonly type: 'hello'; readonly workspaceRoot: string }
+  | {
+      readonly type: 'file-changed'
+      readonly path: string
+      readonly version: string
+      readonly mtimeMs: number
+      readonly bytes: number
+    }
+  | { readonly type: 'tree-changed' }

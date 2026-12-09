@@ -1,0 +1,156 @@
+import {
+  ROUTES,
+  type ApiEnvelope,
+  type ApiError,
+  type FileListData,
+  type FileReadData,
+  type FileWriteData,
+  type MarkdownSseEvent,
+} from '../shared/protocol.ts'
+
+export type ApiResult<T> =
+  | { readonly ok: true; readonly data: T }
+  | { readonly ok: false; readonly error: ApiError }
+
+async function parseEnvelope<T>(response: Response): Promise<ApiResult<T>> {
+  const text = await response.text()
+  let envelope: ApiEnvelope<T> | undefined
+  try {
+    envelope = JSON.parse(text) as ApiEnvelope<T>
+  } catch {
+    envelope = undefined
+  }
+  if (envelope === undefined) {
+    return { ok: false, error: { code: 'io', message: `HTTP ${String(response.status)}` } }
+  }
+  if (envelope.ok) {
+    return { ok: true, data: envelope.data }
+  }
+  return { ok: false, error: envelope.error }
+}
+
+export async function listWorkspaceMarkdownFiles(
+  sessionId: string,
+  signal?: AbortSignal,
+): Promise<ApiResult<FileListData>> {
+  try {
+    const url = `${ROUTES.files}?sessionId=${encodeURIComponent(sessionId)}`
+    const response = await fetch(url, {
+      method: 'GET',
+      credentials: 'same-origin',
+      headers: { accept: 'application/json' },
+      signal: signal ?? null,
+    })
+    return await parseEnvelope<FileListData>(response)
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') {
+      return { ok: false, error: { code: 'aborted', message: 'aborted' } }
+    }
+    return { ok: false, error: { code: 'io', message: error instanceof Error ? error.message : String(error) } }
+  }
+}
+
+export async function readWorkspaceMarkdownFile(
+  sessionId: string,
+  filePath: string,
+  signal?: AbortSignal,
+): Promise<ApiResult<FileReadData>> {
+  try {
+    const url = `${ROUTES.read}?sessionId=${encodeURIComponent(sessionId)}&path=${encodeURIComponent(filePath)}`
+    const response = await fetch(url, {
+      method: 'GET',
+      credentials: 'same-origin',
+      headers: { accept: 'application/json' },
+      signal: signal ?? null,
+    })
+    return await parseEnvelope<FileReadData>(response)
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') {
+      return { ok: false, error: { code: 'aborted', message: 'aborted' } }
+    }
+    return { ok: false, error: { code: 'io', message: error instanceof Error ? error.message : String(error) } }
+  }
+}
+
+export async function writeWorkspaceMarkdownFile(
+  sessionId: string,
+  filePath: string,
+  content: string,
+  options: { expectedVersion?: string; create?: boolean } = {},
+  signal?: AbortSignal,
+): Promise<ApiResult<FileWriteData>> {
+  try {
+    const response = await fetch(ROUTES.write, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'content-type': 'application/json', accept: 'application/json' },
+      body: JSON.stringify({
+        sessionId,
+        path: filePath,
+        content,
+        ...(options.expectedVersion === undefined ? {} : { expectedVersion: options.expectedVersion }),
+        ...(options.create === true ? { create: true } : {}),
+      }),
+      signal: signal ?? null,
+    })
+    return await parseEnvelope<FileWriteData>(response)
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') {
+      return { ok: false, error: { code: 'aborted', message: 'aborted' } }
+    }
+    return { ok: false, error: { code: 'io', message: error instanceof Error ? error.message : String(error) } }
+  }
+}
+
+export function buildAssetImageUrl(sessionId: string, baseMarkdownPath: string, src: string): string | undefined {
+  const trimmed = src.trim()
+  if (trimmed === '') return undefined
+  if (/^(?:https?:|data:|blob:)/iu.test(trimmed)) return trimmed
+  return `${ROUTES.asset}?sessionId=${encodeURIComponent(sessionId)}&file=${encodeURIComponent(baseMarkdownPath)}&src=${encodeURIComponent(trimmed)}`
+}
+
+export async function consumeWorkspaceEvents(
+  sessionId: string,
+  signal: AbortSignal,
+  onEvent: (event: MarkdownSseEvent) => void,
+): Promise<void> {
+  const url = `${ROUTES.events}?sessionId=${encodeURIComponent(sessionId)}`
+  const response = await fetch(url, {
+    credentials: 'same-origin',
+    headers: { accept: 'text/event-stream' },
+    signal,
+  })
+  if (!response.ok || response.body === null) {
+    throw new Error(`events HTTP ${String(response.status)}`)
+  }
+  const reader = response.body.getReader()
+  const decoder = new TextDecoder()
+  let buffer = ''
+  try {
+    for (;;) {
+      const { value, done } = await reader.read()
+      if (done) break
+      buffer += decoder.decode(value, { stream: true })
+      let boundary = buffer.indexOf('\n\n')
+      while (boundary !== -1) {
+        const frame = buffer.slice(0, boundary)
+        buffer = buffer.slice(boundary + 2)
+        const data = frame
+          .split(/\r?\n/u)
+          .filter(line => line.startsWith('data:'))
+          .map(line => line.slice(5).trimStart())
+          .join('\n')
+        if (data !== '') {
+          try {
+            onEvent(JSON.parse(data) as MarkdownSseEvent)
+          } catch {
+            /* ignore malformed SSE frames */
+          }
+        }
+        boundary = buffer.indexOf('\n\n')
+      }
+    }
+  } finally {
+    await reader.cancel().catch(() => undefined)
+  }
+}

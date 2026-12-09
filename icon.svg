@@ -1,18 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -58 924 924" fill="none">
-  <circle cx="461" cy="105" r="73" fill="#c95eff" />
-  <g fill="#a900ff">
-    <circle cx="341" cy="303" r="73" />
-    <circle cx="581" cy="303" r="73" />
-  </g>
-  <g fill="#6b00a1">
-    <circle cx="225" cy="501" r="73" />
-    <circle cx="463" cy="501" r="73" />
-    <circle cx="701" cy="501" r="73" />
-  </g>
-  <g fill="#410063">
-    <circle cx="104" cy="703" r="73" />
-    <circle cx="342" cy="703" r="73" />
-    <circle cx="581" cy="703" r="73" />
-    <circle cx="819" cy="703" r="73" />
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none">
+  <rect x="6" y="6" width="52" height="52" rx="14" fill="#18181B"/>
+  <rect x="13" y="15" width="38" height="34" rx="6" stroke="#F4F4F5" stroke-width="2.6"/>
+  <path d="M19 39V25h3.4l4.6 6.4 4.6-6.4H35v14h-3.2v-8.6l-4.8 6.5-4.8-6.5V39H19z" fill="#F4F4F5"/>
+  <path d="M41.5 25v9.2l-2.7-2.7-2.2 2.2 6.5 6.5 6.5-6.5-2.2-2.2-2.7 2.7V25h-3.2z" fill="#60A5FA"/>
 </svg>

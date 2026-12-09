@@ -1,13 +1,13 @@
 {
-  "name": "@transo/transo-plugin-template",
-  "version": "0.1.1",
+  "name": "@transo/transo-markdown-editor",
+  "version": "0.1.2",
   "license": "MIT",
   "author": "Transo",
-  "description": "Standard open-source template for Transo DeepSeek Harness (DSH) plugins",
-  "homepage": "https://github.com/test0dev/transo-plugin-template#readme",
+  "description": "Standalone right-sidebar Tiptap Markdown editor with live workspace sync and selection-to-chat quote popover for DeepSeek Harness",
+  "homepage": "https://github.com/test0dev/transo-markdown-editor#readme",
   "repository": {
     "type": "git",
-    "url": "https://github.com/test0dev/transo-plugin-template"
+    "url": "https://github.com/test0dev/transo-markdown-editor"
   },
   "type": "module",
   "packageManager": "pnpm@10.33.4",
@@ -38,7 +38,6 @@
     "client": {
       "platform": "web",
       "inject": [
-        "@deepseek-ai/dsh-client-locale",
         "@deepseek-ai/dsh-client-ui-sidebar-right",
         "@deepseek-ai/dsh-client-ui-slots"
       ]
@@ -68,9 +67,30 @@
     "zod": "4.4.3"
   },
   "devDependencies": {
+    "@tiptap/core": "3.34.0",
+    "@tiptap/extension-highlight": "3.34.0",
+    "@tiptap/extension-horizontal-rule": "3.34.0",
+    "@tiptap/extension-image": "3.34.0",
+    "@tiptap/extension-list": "3.34.0",
+    "@tiptap/extension-mathematics": "3.34.0",
+    "@tiptap/extension-placeholder": "3.34.0",
+    "@tiptap/extension-subscript": "3.34.0",
+    "@tiptap/extension-superscript": "3.34.0",
+    "@tiptap/extension-table": "3.34.0",
+    "@tiptap/extension-task-item": "3.34.0",
+    "@tiptap/extension-task-list": "3.34.0",
+    "@tiptap/extension-text-align": "3.34.0",
+    "@tiptap/extension-typography": "3.34.0",
+    "@tiptap/extensions": "3.34.0",
+    "@tiptap/markdown": "3.34.0",
+    "@tiptap/pm": "3.34.0",
+    "@tiptap/react": "3.34.0",
+    "@tiptap/starter-kit": "3.34.0",
     "@types/node": "^22.13.10",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.3.0",
+    "katex": "0.18.7",
+    "lightningcss": "1.32.0",
     "react": "^19.0.0",
     "react-dom": "^19.3.1",
     "tsdown": "^0.22.2",

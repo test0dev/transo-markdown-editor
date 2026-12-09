@@ -1,0 +1,566 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { MarkdownFileEntry } from '../shared/protocol.ts'
+import {
+  buildAssetImageUrl,
+  consumeWorkspaceEvents,
+  listWorkspaceMarkdownFiles,
+  readWorkspaceMarkdownFile,
+  writeWorkspaceMarkdownFile,
+} from './api.ts'
+import { TiptapMarkdownEditor } from './editor/TiptapMarkdownEditor.tsx'
+import { L } from './i18n.ts'
+import {
+  buildSelectionQuoteDraft,
+  insertSelectionQuoteIntoChat,
+  type SessionInputActionsLike,
+} from './quote.ts'
+import css from './studio.module.css'
+
+export interface MarkdownStudioProps {
+  readonly sessionId: string
+  /** Provided automatically by DSH uiSession for every session-scoped slot. */
+  readonly inputActions?: SessionInputActionsLike
+}
+
+type SaveState = 'saved' | 'dirty' | 'saving' | 'synced' | 'error'
+
+const AUTO_SAVE_DELAY_MS = 500
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
+
+export function MarkdownStudio({ sessionId, inputActions }: MarkdownStudioProps) {
+  const [files, setFiles] = useState<readonly MarkdownFileEntry[]>([])
+  const [filesLoading, setFilesLoading] = useState(true)
+  const [filesError, setFilesError] = useState<string | null>(null)
+  const [searchQuery, setSearchQuery] = useState('')
+  const [drawerOpen, setDrawerOpen] = useState(true)
+  const [toolbarOpen, setToolbarOpen] = useState(true)
+
+  const [creatingFile, setCreatingFile] = useState(false)
+  const [newFileName, setNewFileName] = useState('')
+
+  const [activePath, setActivePath] = useState<string | null>(null)
+  const [content, setContent] = useState('')
+  const [externalRevision, setExternalRevision] = useState(0)
+  const [diskVersion, setDiskVersion] = useState<string | undefined>(undefined)
+  const [fileLoading, setFileLoading] = useState(false)
+  const [saveState, setSaveState] = useState<SaveState>('saved')
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [externalConflict, setExternalConflict] = useState(false)
+  const [toast, setToast] = useState<string | null>(null)
+
+  const activePathRef = useRef<string | null>(null)
+  const contentRef = useRef('')
+  const diskVersionRef = useRef<string | undefined>(undefined)
+  const dirtyRef = useRef(false)
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const savingRef = useRef(false)
+  const pendingFlushRef = useRef(false)
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  activePathRef.current = activePath
+  contentRef.current = content
+  diskVersionRef.current = diskVersion
+
+  const showToast = useCallback((message: string) => {
+    setToast(message)
+    if (toastTimerRef.current !== null) clearTimeout(toastTimerRef.current)
+    toastTimerRef.current = setTimeout(() => {
+      toastTimerRef.current = null
+      setToast(null)
+    }, 2600)
+  }, [])
+
+  useEffect(() => () => {
+    if (saveTimerRef.current !== null) clearTimeout(saveTimerRef.current)
+    if (toastTimerRef.current !== null) clearTimeout(toastTimerRef.current)
+  }, [])
+
+  const saveNow = useCallback(
+    async (options: { force?: boolean } = {}): Promise<boolean> => {
+      const targetPath = activePathRef.current
+      if (targetPath === null) return true
+      if (saveTimerRef.current !== null) {
+        clearTimeout(saveTimerRef.current)
+        saveTimerRef.current = null
+      }
+      if (!dirtyRef.current && options.force !== true) return true
+      if (savingRef.current) {
+        pendingFlushRef.current = true
+        return false
+      }
+
+      const snapshotContent = contentRef.current
+      const expectedVersion = options.force === true ? undefined : diskVersionRef.current
+      savingRef.current = true
+      setSaveState('saving')
+      setErrorMessage(null)
+
+      const res = await writeWorkspaceMarkdownFile(sessionId, targetPath, snapshotContent, {
+        expectedVersion,
+      })
+
+      savingRef.current = false
+      if (activePathRef.current !== targetPath) {
+        return res.ok
+      }
+
+      if (res.ok) {
+        diskVersionRef.current = res.data.version
+        setDiskVersion(res.data.version)
+        setExternalConflict(false)
+        if (contentRef.current === snapshotContent) {
+          dirtyRef.current = false
+          setSaveState('saved')
+        } else {
+          // User kept typing while save was in flight; schedule one more flush.
+          dirtyRef.current = true
+          setSaveState('dirty')
+          pendingFlushRef.current = true
+        }
+      } else if (res.error.code === 'conflict') {
+        setExternalConflict(true)
+        setSaveState('error')
+        setErrorMessage(L('文件已在外部被修改，请选择加载最新或强制覆盖。', 'File changed on disk. Reload or overwrite.'))
+      } else if (res.error.code !== 'aborted') {
+        setSaveState('error')
+        setErrorMessage(res.error.message)
+      }
+
+      if (pendingFlushRef.current && dirtyRef.current && activePathRef.current === targetPath) {
+        pendingFlushRef.current = false
+        void saveNow()
+      }
+      return res.ok
+    },
+    [sessionId],
+  )
+
+  const openFile = useCallback(
+    async (targetPath: string, options: { silent?: boolean } = {}) => {
+      if (activePathRef.current !== null && activePathRef.current !== targetPath && dirtyRef.current) {
+        await saveNow()
+      }
+      if (options.silent !== true) setFileLoading(true)
+      setErrorMessage(null)
+      const res = await readWorkspaceMarkdownFile(sessionId, targetPath)
+      if (options.silent !== true) setFileLoading(false)
+      if (!res.ok) {
+        if (res.error.code !== 'aborted') {
+          setErrorMessage(res.error.message)
+        }
+        return
+      }
+      activePathRef.current = res.data.path
+      contentRef.current = res.data.content
+      diskVersionRef.current = res.data.version
+      dirtyRef.current = false
+      setActivePath(res.data.path)
+      setContent(res.data.content)
+      setDiskVersion(res.data.version)
+      setExternalRevision(rev => rev + 1)
+      setExternalConflict(false)
+      setSaveState(options.silent === true ? 'synced' : 'saved')
+    },
+    [sessionId, saveNow],
+  )
+
+  const refreshFiles = useCallback(
+    async (autoSelectFirst = false) => {
+      setFilesLoading(true)
+      setFilesError(null)
+      const res = await listWorkspaceMarkdownFiles(sessionId)
+      setFilesLoading(false)
+      if (!res.ok) {
+        if (res.error.code !== 'aborted') {
+          setFilesError(res.error.message)
+        }
+        return
+      }
+      setFiles(res.data.files)
+      if (autoSelectFirst && activePathRef.current === null && res.data.files.length > 0) {
+        await openFile(res.data.files[0]!.path)
+      }
+    },
+    [sessionId, openFile],
+  )
+
+  // Initial workspace file list load on session mount / session switch.
+  useEffect(() => {
+    activePathRef.current = null
+    setActivePath(null)
+    setContent('')
+    setDiskVersion(undefined)
+    dirtyRef.current = false
+    setExternalConflict(false)
+    setErrorMessage(null)
+    void refreshFiles(true)
+  }, [sessionId, refreshFiles])
+
+  // Live SSE watcher for external edits (e.g. when the AI agent in the left chat updates the file).
+  useEffect(() => {
+    const controller = new AbortController()
+    let retryTimer: ReturnType<typeof setTimeout> | undefined
+    let closed = false
+
+    const connect = async (): Promise<void> => {
+      while (!closed && !controller.signal.aborted) {
+        try {
+          await consumeWorkspaceEvents(sessionId, controller.signal, (event) => {
+            if (event.type === 'tree-changed') {
+              void refreshFiles(false)
+              return
+            }
+            if (event.type === 'file-changed') {
+              if (activePathRef.current !== event.path) return
+              if (diskVersionRef.current === event.version) return
+              if (dirtyRef.current) {
+                setExternalConflict(true)
+              } else {
+                void openFile(event.path, { silent: true })
+              }
+            }
+          })
+        } catch {
+          if (closed || controller.signal.aborted) return
+        }
+        await new Promise<void>((resolve) => {
+          retryTimer = setTimeout(resolve, 2500)
+        })
+      }
+    }
+
+    void connect()
+    return () => {
+      closed = true
+      if (retryTimer !== undefined) clearTimeout(retryTimer)
+      controller.abort()
+    }
+  }, [sessionId, openFile, refreshFiles])
+
+  // Keyboard shortcut: Cmd/Ctrl + S flushes save immediately.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
+        if (activePathRef.current === null) return
+        event.preventDefault()
+        void saveNow()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => { window.removeEventListener('keydown', onKeyDown) }
+  }, [saveNow])
+
+  const handleEditorChange = useCallback(
+    (nextMarkdown: string) => {
+      contentRef.current = nextMarkdown
+      setContent(nextMarkdown)
+      dirtyRef.current = true
+      setSaveState('dirty')
+      if (saveTimerRef.current !== null) clearTimeout(saveTimerRef.current)
+      saveTimerRef.current = setTimeout(() => {
+        saveTimerRef.current = null
+        void saveNow()
+      }, AUTO_SAVE_DELAY_MS)
+    },
+    [saveNow],
+  )
+
+  const handleCreateFile = useCallback(async () => {
+    const raw = newFileName.trim()
+    if (raw === '') return
+    const normalized = /\.m(?:d|arkdown)$/iu.test(raw) ? raw : `${raw}.md`
+    const title = normalized.split('/').at(-1)?.replace(/\.m(?:d|arkdown)$/iu, '') ?? 'Untitled'
+    const res = await writeWorkspaceMarkdownFile(sessionId, normalized, `# ${title}\n\n`, { create: true })
+    if (!res.ok) {
+      setErrorMessage(res.error.message)
+      return
+    }
+    setCreatingFile(false)
+    setNewFileName('')
+    await refreshFiles(false)
+    await openFile(res.data.path)
+  }, [sessionId, newFileName, refreshFiles, openFile])
+
+  const handleQuoteToChat = useCallback(
+    (selectedText: string, instruction: string): boolean => {
+      const targetPath = activePathRef.current
+      if (targetPath === null) return false
+      const draft = buildSelectionQuoteDraft({
+        filePath: targetPath,
+        markdownSource: contentRef.current,
+        selectedText,
+        instruction,
+      })
+      const inserted = insertSelectionQuoteIntoChat(inputActions, draft)
+      if (inserted) {
+        showToast(L('已引用到左侧对话输入框，确认后即可发送', 'Quoted into the main chat composer'))
+      } else {
+        showToast(L('无法插入引用，请检查左侧输入框状态', 'Could not insert quote into composer'))
+      }
+      return inserted
+    },
+    [inputActions, showToast],
+  )
+
+  const resolveImage = useCallback(
+    (source: string) => {
+      const current = activePathRef.current
+      if (current === null) return source
+      return buildAssetImageUrl(sessionId, current, source)
+    },
+    [sessionId],
+  )
+
+  const filteredFiles = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase()
+    if (q === '') return files
+    return files.filter(file => file.path.toLowerCase().includes(q) || file.name.toLowerCase().includes(q))
+  }, [files, searchQuery])
+
+  const statusLabel = useMemo(() => {
+    switch (saveState) {
+      case 'saving': return L('保存中…', 'Saving…')
+      case 'dirty': return L('待保存', 'Unsaved')
+      case 'synced': return L('已同步最新', 'Synced')
+      case 'error': return L('保存异常', 'Error')
+      default: return L('已保存', 'Saved')
+    }
+  }, [saveState])
+
+  const dotClass =
+    saveState === 'dirty'
+      ? css.statusDotDirty
+      : saveState === 'saving'
+        ? css.statusDotSaving
+        : saveState === 'error'
+          ? css.statusDotError
+          : ''
+
+  return (
+    <div className={css.studio}>
+      <div className={css.topbar}>
+        <div className={css.topbarLeft}>
+          <button
+            type="button"
+            className={`${css.iconBtn} ${drawerOpen ? css.iconBtnActive : ''}`}
+            onClick={() => { setDrawerOpen(v => !v) }}
+            title={L('切换文档列表', 'Toggle file list')}
+          >
+            ☰ {L('文档', 'Files')}
+          </button>
+
+          {activePath !== null && (
+            <button
+              type="button"
+              className={css.filePathPill}
+              onClick={() => { setDrawerOpen(v => !v) }}
+              title={activePath}
+            >
+              <span>{activePath}</span>
+            </button>
+          )}
+        </div>
+
+        <div className={css.topbarRight}>
+          {activePath !== null && (
+            <span className={css.statusBadge}>
+              <span className={`${css.statusDot} ${dotClass}`} />
+              {statusLabel}
+            </span>
+          )}
+
+          {activePath !== null && (
+            <button
+              type="button"
+              className={css.iconBtn}
+              disabled={saveState === 'saving'}
+              onClick={() => { void saveNow() }}
+              title={L('立即保存 (⌘S)', 'Save now (⌘S)')}
+            >
+              {L('保存', 'Save')}
+            </button>
+          )}
+
+          <button
+            type="button"
+            className={`${css.iconBtn} ${toolbarOpen ? css.iconBtnActive : ''}`}
+            onClick={() => { setToolbarOpen(v => !v) }}
+            title={L('切换格式工具栏', 'Toggle toolbar')}
+          >
+            Aa
+          </button>
+        </div>
+      </div>
+
+      {externalConflict && activePath !== null && (
+        <div className={css.banner}>
+          <span>{L('磁盘上的该文档已被外部（如左侧助手）修改。', 'This document was updated externally on disk.')}</span>
+          <div className={css.bannerActions}>
+            <button
+              type="button"
+              className={css.primaryBtn}
+              onClick={() => { void openFile(activePath) }}
+            >
+              {L('加载最新版本', 'Load Latest')}
+            </button>
+            <button
+              type="button"
+              className={css.iconBtn}
+              onClick={() => { void saveNow({ force: true }) }}
+            >
+              {L('保留当前并覆盖', 'Overwrite Disk')}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {errorMessage !== null && !externalConflict && (
+        <div className={`${css.banner} ${css.bannerError}`}>
+          <span>{errorMessage}</span>
+          <button type="button" className={css.iconBtn} onClick={() => { setErrorMessage(null) }}>
+            {L('关闭', 'Dismiss')}
+          </button>
+        </div>
+      )}
+
+      <div className={css.body}>
+        {drawerOpen && (
+          <aside className={css.drawer} aria-label={L('工作区 Markdown 文档', 'Workspace Markdown files')}>
+            <div className={css.drawerHeader}>
+              <input
+                type="text"
+                className={css.searchInput}
+                value={searchQuery}
+                onChange={e => { setSearchQuery(e.target.value) }}
+                placeholder={L('筛选 .md 文件…', 'Filter .md files…')}
+              />
+              <button
+                type="button"
+                className={css.iconBtn}
+                onClick={() => { setCreatingFile(v => !v) }}
+                title={L('新建 Markdown 文件', 'New Markdown file')}
+              >
+                +
+              </button>
+              <button
+                type="button"
+                className={css.iconBtn}
+                onClick={() => { void refreshFiles(false) }}
+                title={L('刷新列表', 'Refresh list')}
+              >
+                ↻
+              </button>
+            </div>
+
+            {creatingFile && (
+              <div className={css.newFileForm}>
+                <input
+                  type="text"
+                  className={css.searchInput}
+                  value={newFileName}
+                  autoFocus
+                  placeholder={L('如 notes.md', 'e.g. notes.md')}
+                  onChange={e => { setNewFileName(e.target.value) }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault()
+                      void handleCreateFile()
+                    } else if (e.key === 'Escape') {
+                      setCreatingFile(false)
+                    }
+                  }}
+                />
+                <button type="button" className={css.primaryBtn} onClick={() => { void handleCreateFile() }}>
+                  {L('创建', 'Add')}
+                </button>
+              </div>
+            )}
+
+            <div className={css.fileList}>
+              {filesLoading && files.length === 0 && (
+                <div className={css.fileMeta} style={{ padding: '12px 8px' }}>
+                  {L('正在扫描工作区文档…', 'Scanning workspace…')}
+                </div>
+              )}
+              {filesError !== null && (
+                <div className={css.fileMeta} style={{ padding: '12px 8px', color: '#ef4444' }}>
+                  {filesError}
+                </div>
+              )}
+              {!filesLoading && filesError === null && filteredFiles.length === 0 && (
+                <div className={css.fileMeta} style={{ padding: '12px 8px' }}>
+                  {L('未找到 Markdown 文档', 'No Markdown files found')}
+                </div>
+              )}
+              {filteredFiles.map((file) => {
+                const isActive = file.path === activePath
+                return (
+                  <button
+                    key={file.path}
+                    type="button"
+                    className={`${css.fileItem} ${isActive ? css.fileItemActive : ''}`}
+                    onClick={() => { void openFile(file.path) }}
+                    title={file.path}
+                  >
+                    <span className={css.fileName}>{file.name}</span>
+                    <span className={css.fileMeta}>
+                      {file.directory !== '' ? `${file.directory} · ` : ''}
+                      {formatBytes(file.bytes)}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+          </aside>
+        )}
+
+        {activePath === null ? (
+          <div className={css.emptyState}>
+            <div className={css.emptyTitle}>
+              {L('Markdown 专属编辑区', 'Markdown Editor Studio')}
+            </div>
+            <div className={css.emptyDesc}>
+              {L(
+                '从左侧列表选择任意 .md 文档开始编辑，或新建一篇文档。选中编辑器中的任意文本即可弹出悬浮框，以原生引用方式代入主会话输入框让助手协同修改。',
+                'Pick a Markdown file from the list or create a new one. Select any text to quote it with edit notes into the main conversation composer.',
+              )}
+            </div>
+            <button
+              type="button"
+              className={css.primaryBtn}
+              onClick={() => {
+                setDrawerOpen(true)
+                setCreatingFile(true)
+              }}
+            >
+              {L('新建 Markdown 文档', 'New Markdown Document')}
+            </button>
+          </div>
+        ) : fileLoading ? (
+          <div className={css.emptyState}>
+            <div className={css.emptyDesc}>{L('正在加载文档…', 'Loading document…')}</div>
+          </div>
+        ) : (
+          <TiptapMarkdownEditor
+            key={`${sessionId}:${activePath}`}
+            filePath={activePath}
+            content={content}
+            externalRevision={externalRevision}
+            showToolbar={toolbarOpen}
+            canQuote={inputActions !== undefined}
+            resolveImage={resolveImage}
+            onChange={handleEditorChange}
+            onQuoteToChat={handleQuoteToChat}
+          />
+        )}
+      </div>
+
+      {toast !== null && <div className={css.toast} role="status">{toast}</div>}
+    </div>
+  )
+}
