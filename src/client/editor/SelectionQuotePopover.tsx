@@ -46,6 +46,8 @@ export function SelectionQuotePopover({
   const inputRef = useRef<HTMLInputElement | null>(null)
   const isInteractingRef = useRef(false)
   const pointerDownRef = useRef(false)
+  const rafIdRef = useRef<number | null>(null)
+  const dismissedRangeRef = useRef<string | null>(null)
   const sourceRef = useRef(markdownSource)
   sourceRef.current = markdownSource
 
@@ -53,9 +55,14 @@ export function SelectionQuotePopover({
     if (editor === null || containerRef.current === null) return
     const { from, to, empty } = editor.state.selection
     if (empty || from === to) {
+      dismissedRangeRef.current = null
       if (!isInteractingRef.current) {
         setCaptured(null)
       }
+      return
+    }
+    const rangeKey = `${from}:${to}`
+    if (dismissedRangeRef.current === rangeKey) {
       return
     }
     const text = editor.state.doc.textBetween(from, to, '\n', ' ').trim()
@@ -93,21 +100,43 @@ export function SelectionQuotePopover({
     }
   }, [editor, containerRef])
 
+  const dismiss = useCallback(() => {
+    if (rafIdRef.current !== null) {
+      cancelAnimationFrame(rafIdRef.current)
+      rafIdRef.current = null
+    }
+    if (editor !== null) {
+      const { from, to, empty } = editor.state.selection
+      dismissedRangeRef.current = !empty && from !== to ? `${from}:${to}` : null
+    }
+    isInteractingRef.current = false
+    setCaptured(null)
+    setInstruction('')
+  }, [editor])
+
   useEffect(() => {
     if (editor === null) return
 
     const onSelectionUpdate = () => {
       if (pointerDownRef.current || isInteractingRef.current) return
+      const { from, to, empty } = editor.state.selection
+      if (!empty && from !== to && dismissedRangeRef.current !== null && dismissedRangeRef.current !== `${from}:${to}`) {
+        dismissedRangeRef.current = null
+      }
       computeAndCapture()
     }
 
     const dom = editor.view.dom
     const onPointerDown = () => {
       pointerDownRef.current = true
+      dismissedRangeRef.current = null
     }
     const onPointerUp = () => {
+      if (!pointerDownRef.current) return
       pointerDownRef.current = false
-      requestAnimationFrame(() => {
+      if (rafIdRef.current !== null) cancelAnimationFrame(rafIdRef.current)
+      rafIdRef.current = requestAnimationFrame(() => {
+        rafIdRef.current = null
         if (!isInteractingRef.current) computeAndCapture()
       })
     }
@@ -116,6 +145,10 @@ export function SelectionQuotePopover({
     dom.addEventListener('pointerdown', onPointerDown)
     window.addEventListener('pointerup', onPointerUp)
     return () => {
+      if (rafIdRef.current !== null) {
+        cancelAnimationFrame(rafIdRef.current)
+        rafIdRef.current = null
+      }
       editor.off('selectionUpdate', onSelectionUpdate)
       dom.removeEventListener('pointerdown', onPointerDown)
       window.removeEventListener('pointerup', onPointerUp)
@@ -134,12 +167,11 @@ export function SelectionQuotePopover({
       if (target !== null && editor?.view.dom.contains(target)) {
         return
       }
-      setCaptured(null)
+      dismiss()
     }
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
       if (event.key === 'Escape') {
-        isInteractingRef.current = false
-        setCaptured(null)
+        dismiss()
       }
     }
     document.addEventListener('pointerdown', onDocPointerDown, true)
@@ -148,13 +180,7 @@ export function SelectionQuotePopover({
       document.removeEventListener('pointerdown', onDocPointerDown, true)
       window.removeEventListener('keydown', onKeyDown)
     }
-  }, [captured, editor])
-
-  const dismiss = useCallback(() => {
-    isInteractingRef.current = false
-    setCaptured(null)
-    setInstruction('')
-  }, [])
+  }, [captured, editor, dismiss])
 
   const submitQuote = useCallback(() => {
     if (captured === null) return
