@@ -12,6 +12,18 @@
   - 插件 Host 侧内置自写回声抑制（Self-Write Echo Suppression），保存绝不触发重载闪动；
   - 当左侧 AI 助手修改磁盘上的 `.md` 文件时，通过 SSE 实时无感原地刷新编辑器内容（如有未保存本地编辑则弹出冲突提示条，避免覆盖）。
 
+## 本地独立预览（Playground）
+
+无需启动完整 DSH，即可在浏览器中直接体验「左侧对话（支持原生 Quote 芯片与模拟 AI 改文件）+ 右侧 Tiptap 编辑区 + 实时 HTTP/SSE 落盘同步」：
+
+```bash
+pnpm install
+pnpm --dir examples install
+pnpm dev
+```
+
+启动后访问终端打印的 `http://127.0.0.1:5195`。
+
 ## 开发与校验
 
 ```bash

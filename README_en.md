@@ -9,6 +9,18 @@ A standalone, zero-kernel-modification right-sidebar **Tiptap Markdown Editor** 
 - **Selection Floating Quote Popover**: Selecting any text pops up a compact floating card with file/line-range detection, quick edit chips, and an optional adjustment note input. Clicking **Quote to Chat** inserts a native DSH Quote chip + instruction into the main session composer so you can review and send manually.
 - **Flicker-Free Bidirectional Sync**: Atomic writes with optimistic version checks, self-write echo suppression on the Host watcher, and live SSE refresh when the AI agent edits the file on disk.
 
+## Standalone Local Playground
+
+Preview the full left-chat + right-Tiptap-studio workflow (with real workspace HTTP/SSE sync and native-style Quote chips) directly in your browser without launching DSH:
+
+```bash
+pnpm install
+pnpm --dir examples install
+pnpm dev
+```
+
+Then open `http://127.0.0.1:5195`.
+
 ## Development
 
 ```bash

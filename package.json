@@ -45,6 +45,7 @@
   },
   "scripts": {
     "hooks": "node scripts/setup-hooks.mjs",
+    "dev": "pnpm --dir examples run dev",
     "build": "rm -rf lib && tsdown",
     "watch": "tsdown --watch",
     "typecheck": "tsc --noEmit",
