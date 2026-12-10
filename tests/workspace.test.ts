@@ -123,4 +123,49 @@ describe('MarkdownWorkspaceManager', () => {
       await rm(root, { recursive: true, force: true })
     }
   })
+
+  it('renames and deletes markdown files safely while blocking duplicates and path traversal', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'tme-rename-'))
+    const manager = new MarkdownWorkspaceManager()
+    try {
+      await mkdir(join(root, 'docs'), { recursive: true })
+      await writeFile(join(root, 'docs', 'draft.md'), '# Draft\n', 'utf8')
+      await writeFile(join(root, 'docs', 'existing.md'), '# Existing\n', 'utf8')
+
+      // Rename conflict -> 409
+      await assert.rejects(
+        () => manager.renameMarkdownFile(root, 'docs/draft.md', 'docs/existing.md'),
+        (error: unknown) => error instanceof WorkspaceError && error.code === 'already-exists' && error.status === 409,
+      )
+
+      // Path traversal -> 403
+      await assert.rejects(
+        () => manager.renameMarkdownFile(root, 'docs/draft.md', '../escape.md'),
+        (error: unknown) => error instanceof WorkspaceError && error.code === 'outside-workspace' && error.status === 403,
+      )
+
+      // Successful rename
+      const renamed = await manager.renameMarkdownFile(root, 'docs/draft.md', 'docs/final.md')
+      assert.equal(renamed.fromPath, 'docs/draft.md')
+      assert.equal(renamed.path, 'docs/final.md')
+      assert.equal(renamed.name, 'final.md')
+      const content = await manager.readMarkdownFile(root, 'docs/final.md')
+      assert.equal(content.content, '# Draft\n')
+
+      // Delete path traversal -> 403
+      await assert.rejects(
+        () => manager.deleteMarkdownFile(root, '../escape.md'),
+        (error: unknown) => error instanceof WorkspaceError && error.code === 'outside-workspace' && error.status === 403,
+      )
+
+      // Successful delete
+      const deleted = await manager.deleteMarkdownFile(root, 'docs/final.md')
+      assert.equal(deleted.path, 'docs/final.md')
+      const listed = await manager.listMarkdownFiles(root)
+      assert.deepEqual(listed.files.map(f => f.path), ['docs/existing.md'])
+    } finally {
+      manager.dispose()
+      await rm(root, { recursive: true, force: true })
+    }
+  })
 })

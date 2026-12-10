@@ -6,10 +6,13 @@ export const ROUTES = {
   files: '/api/transo-markdown-editor/files',
   read: '/api/transo-markdown-editor/read',
   write: '/api/transo-markdown-editor/write',
+  rename: '/api/transo-markdown-editor/rename',
+  delete: '/api/transo-markdown-editor/delete',
   asset: '/api/transo-markdown-editor/asset',
   uploadImage: '/api/transo-markdown-editor/upload-image',
   export: '/api/transo-markdown-editor/export',
   exportDocx: '/api/transo-markdown-editor/export-docx',
+  mermaidVendor: '/api/transo-markdown-editor/vendor/mermaid.min.js',
   events: '/api/transo-markdown-editor/events',
 } as const
 
@@ -54,6 +57,28 @@ export interface FileWriteData {
   readonly version: string
   readonly mtimeMs: number
   readonly bytes: number
+}
+
+export interface FileRenameRequest {
+  readonly sessionId: string
+  readonly fromPath: string
+  readonly toPath: string
+}
+
+export interface FileRenameData {
+  readonly fromPath: string
+  readonly path: string
+  readonly absolutePath: string
+  readonly name: string
+}
+
+export interface FileDeleteRequest {
+  readonly sessionId: string
+  readonly path: string
+}
+
+export interface FileDeleteData {
+  readonly path: string
 }
 
 export interface ImageUploadRequest {

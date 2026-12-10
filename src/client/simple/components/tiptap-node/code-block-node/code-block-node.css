@@ -2,46 +2,287 @@
   --tt-inline-code-bg-color: var(--tt-gray-light-a-100);
   --tt-inline-code-text-color: var(--tt-gray-light-a-700);
   --tt-inline-code-border-color: var(--tt-gray-light-a-200);
-  --tt-codeblock-bg: var(--tt-gray-light-a-50);
-  --tt-codeblock-text: var(--tt-gray-light-a-800);
-  --tt-codeblock-border: var(--tt-gray-light-a-200);
+  --tt-codeblock-bg: var(--dsw-alias-bg-layer-1, #f8fafc);
+  --tt-codeblock-header-bg: var(--tt-gray-light-a-100);
+  --tt-codeblock-text: var(--dsw-alias-label-primary, #1e293b);
+  --tt-codeblock-border: var(--dsw-alias-border-l2, #e2e8f0);
+  --tt-codeblock-muted: var(--dsw-alias-label-tertiary, #64748b);
+
+  /* Highlight.js Light Tokens */
+  --hljs-keyword: #cf222e;
+  --hljs-string: #0a3069;
+  --hljs-title: #8250df;
+  --hljs-number: #0550ae;
+  --hljs-comment: #6e7781;
+  --hljs-attr: #116329;
+  --hljs-built-in: #953800;
 }
-:is(.dark, [data-ds-dark-theme]) .tiptap.ProseMirror {
+
+:is(.dark, [data-ds-dark-theme], [data-theme="dark"]) .tiptap.ProseMirror {
   --tt-inline-code-bg-color: var(--tt-gray-dark-a-100);
-  --tt-inline-code-text-color: var(--tt-gray-dark-a-700);
+  --tt-inline-code-text-color: var(--tt-gray-dark-a-800);
   --tt-inline-code-border-color: var(--tt-gray-dark-a-200);
-  --tt-codeblock-bg: var(--tt-gray-dark-a-50);
-  --tt-codeblock-text: var(--tt-gray-dark-a-800);
-  --tt-codeblock-border: var(--tt-gray-dark-a-200);
+  --tt-codeblock-bg: var(--dsw-alias-bg-layer-1, #18181b);
+  --tt-codeblock-header-bg: rgba(255, 255, 255, 0.04);
+  --tt-codeblock-text: var(--dsw-alias-label-primary, #e4e4e7);
+  --tt-codeblock-border: var(--dsw-alias-border-l2, rgba(255, 255, 255, 0.12));
+  --tt-codeblock-muted: var(--dsw-alias-label-tertiary, #a1a1aa);
+
+  /* Highlight.js Dark Tokens */
+  --hljs-keyword: #ff7b72;
+  --hljs-string: #a5d6ff;
+  --hljs-title: #d2a8ff;
+  --hljs-number: #79c0ff;
+  --hljs-comment: #8b949e;
+  --hljs-attr: #7ee787;
+  --hljs-built-in: #ffa657;
 }
 
 /* =====================
-   CODE FORMATTING
+   INLINE CODE
    ===================== */
 .tiptap.ProseMirror code {
   background-color: var(--tt-inline-code-bg-color);
   color: var(--tt-inline-code-text-color);
   border: 1px solid var(--tt-inline-code-border-color);
-  font-family: "JetBrains Mono NL", monospace;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "JetBrains Mono NL", monospace;
   font-size: 0.875em;
   line-height: 1.4;
-  border-radius: 6px/0.375rem;
-  padding: 0.1em 0.2em;
+  border-radius: 5px;
+  padding: 0.1em 0.3em;
 }
-.tiptap.ProseMirror pre {
-  background-color: var(--tt-codeblock-bg);
-  color: var(--tt-codeblock-text);
+
+/* =====================
+   ENHANCED CODE BLOCK CARD
+   ===================== */
+.tiptap.ProseMirror .tme-code-block {
+  margin: 1.25rem 0;
   border: 1px solid var(--tt-codeblock-border);
-  margin-top: 1.5em;
-  margin-bottom: 1.5em;
-  padding: 1em;
-  font-size: 1rem;
-  border-radius: 6px/0.375rem;
+  border-radius: 8px;
+  background-color: var(--tt-codeblock-bg);
+  overflow: hidden;
 }
+
+.tiptap.ProseMirror .tme-code-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 10px;
+  border-bottom: 1px solid var(--tt-codeblock-border);
+  background-color: var(--tt-codeblock-header-bg);
+  user-select: none;
+}
+
+.tiptap.ProseMirror .tme-code-header-left,
+.tiptap.ProseMirror .tme-code-header-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tiptap.ProseMirror .tme-code-lang-select {
+  height: 22px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--tt-codeblock-muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  outline: none;
+}
+
+.tiptap.ProseMirror .tme-code-lang-select:hover,
+.tiptap.ProseMirror .tme-code-lang-select:focus {
+  border-color: var(--tt-codeblock-border);
+  color: var(--tt-codeblock-text);
+  background: var(--tt-codeblock-bg);
+}
+
+.tiptap.ProseMirror .tme-code-lang-label {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--tt-codeblock-muted);
+}
+
+.tiptap.ProseMirror .tme-mermaid-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px;
+  border-radius: 6px;
+  border: 1px solid var(--tt-codeblock-border);
+}
+
+.tiptap.ProseMirror .tme-code-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 7px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--tt-codeblock-muted);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 110ms ease, color 110ms ease;
+}
+
+.tiptap.ProseMirror .tme-code-action-btn:hover {
+  background: var(--dsw-alias-interactive-bg-hover, rgba(128, 128, 128, 0.14));
+  color: var(--tt-codeblock-text);
+}
+
+.tiptap.ProseMirror .tme-code-action-active {
+  background: var(--tt-codeblock-bg);
+  color: var(--tt-codeblock-text);
+  font-weight: 600;
+}
+
+.tiptap.ProseMirror .tme-code-action-copied {
+  color: #16a34a;
+}
+
+.tiptap.ProseMirror .tme-code-pre {
+  margin: 0;
+  padding: 12px 14px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: var(--tt-codeblock-text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "JetBrains Mono NL", monospace;
+  font-size: 0.875rem;
+  line-height: 1.58;
+  overflow-x: auto;
+}
+
+.tiptap.ProseMirror .tme-code-pre-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .tiptap.ProseMirror pre code {
   background-color: transparent;
   border: none;
   border-radius: 0;
+  padding: 0;
   -webkit-text-fill-color: inherit;
   color: inherit;
+  font-size: inherit;
+}
+
+/* =====================
+   MERMAID PREVIEW
+   ===================== */
+.tiptap.ProseMirror .tme-mermaid-preview {
+  padding: 16px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  overflow-x: auto;
+  cursor: pointer;
+}
+
+.tiptap.ProseMirror .tme-mermaid-svg {
+  max-width: 100%;
+  display: flex;
+  justify-content: center;
+}
+
+.tiptap.ProseMirror .tme-mermaid-svg svg {
+  max-width: 100%;
+  height: auto;
+}
+
+.tiptap.ProseMirror .tme-mermaid-empty {
+  font-size: 12px;
+  color: var(--tt-codeblock-muted);
+  padding: 12px 0;
+}
+
+.tiptap.ProseMirror .tme-mermaid-error {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 6px;
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  background: rgba(239, 68, 68, 0.08);
+  color: var(--dsw-alias-state-error-primary, #dc2626);
+}
+
+.tiptap.ProseMirror .tme-mermaid-error-title {
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.tiptap.ProseMirror .tme-mermaid-error-detail {
+  margin: 0;
+  font-size: 11.5px;
+  white-space: pre-wrap;
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: inherit;
+}
+
+/* =====================
+   LOWLIGHT / HLJS SYNTAX TOKENS
+   ===================== */
+.tiptap.ProseMirror .hljs-comment,
+.tiptap.ProseMirror .hljs-quote {
+  color: var(--hljs-comment);
+  font-style: italic;
+}
+
+.tiptap.ProseMirror .hljs-keyword,
+.tiptap.ProseMirror .hljs-selector-tag,
+.tiptap.ProseMirror .hljs-type,
+.tiptap.ProseMirror .hljs-deletion {
+  color: var(--hljs-keyword);
+}
+
+.tiptap.ProseMirror .hljs-string,
+.tiptap.ProseMirror .hljs-regexp,
+.tiptap.ProseMirror .hljs-template-variable {
+  color: var(--hljs-string);
+}
+
+.tiptap.ProseMirror .hljs-title,
+.tiptap.ProseMirror .hljs-section,
+.tiptap.ProseMirror .hljs-title\.function_ {
+  color: var(--hljs-title);
+}
+
+.tiptap.ProseMirror .hljs-number,
+.tiptap.ProseMirror .hljs-literal,
+.tiptap.ProseMirror .hljs-variable,
+.tiptap.ProseMirror .hljs-symbol {
+  color: var(--hljs-number);
+}
+
+.tiptap.ProseMirror .hljs-attr,
+.tiptap.ProseMirror .hljs-attribute,
+.tiptap.ProseMirror .hljs-name,
+.tiptap.ProseMirror .hljs-tag,
+.tiptap.ProseMirror .hljs-addition {
+  color: var(--hljs-attr);
+}
+
+.tiptap.ProseMirror .hljs-built_in,
+.tiptap.ProseMirror .hljs-params,
+.tiptap.ProseMirror .hljs-meta {
+  color: var(--hljs-built-in);
 }

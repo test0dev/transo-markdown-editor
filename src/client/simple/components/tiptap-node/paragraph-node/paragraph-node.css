@@ -7,7 +7,7 @@
   --thread-bg-color: var(--tt-color-yellow-inc-2);
   --tiptap-ai-insertion-color: var(--tt-brand-color-600);
 }
-:is(.dark, [data-ds-dark-theme]) .tiptap.ProseMirror {
+:is(.dark, [data-ds-dark-theme], [data-theme="dark"]) .tiptap.ProseMirror {
   --tt-collaboration-carets-label: var(--tt-gray-dark-100);
   --link-text-color: var(--tt-brand-color-400);
   --thread-text: var(--tt-gray-dark-900);
@@ -69,6 +69,12 @@
 }
 .tiptap.ProseMirror u span {
   text-decoration: underline;
+}
+.tiptap.ProseMirror mark {
+  background-color: var(--tt-color-highlight-yellow);
+  color: inherit;
+  border-radius: 3px;
+  padding: 0.05em 0.18em;
 }
 .tiptap.ProseMirror .tiptap-ai-insertion {
   color: var(--tiptap-ai-insertion-color);

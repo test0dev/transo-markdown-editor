@@ -3,10 +3,12 @@ import type { ExportFormat, MarkdownFileEntry } from '../shared/protocol.ts'
 import {
   buildAssetImageUrl,
   consumeWorkspaceEvents,
+  deleteWorkspaceMarkdownFile,
   exportMarkdownDownload,
   exportMarkdownToWorkspace,
   listWorkspaceMarkdownFiles,
   readWorkspaceMarkdownFile,
+  renameWorkspaceMarkdownFile,
   uploadWorkspaceImage,
   writeWorkspaceMarkdownFile,
 } from './api.ts'
@@ -145,6 +147,25 @@ function ExportIcon() {
   )
 }
 
+function RenameIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+      <path d="m15 5 4 4" />
+    </svg>
+  )
+}
+
+function TrashIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3 6h18" />
+      <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
+      <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+    </svg>
+  )
+}
+
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
@@ -167,6 +188,10 @@ export function MarkdownStudio({ sessionId, inputActions, useTabInfo }: Markdown
 
   const [creatingFile, setCreatingFile] = useState(false)
   const [newFileName, setNewFileName] = useState('')
+  const [renamingPath, setRenamingPath] = useState<string | null>(null)
+  const [renameDraft, setRenameDraft] = useState('')
+  const [deletingPath, setDeletingPath] = useState<string | null>(null)
+  const [fileActionBusy, setFileActionBusy] = useState(false)
 
   const [activePath, setActivePath] = useState<string | null>(null)
   const [content, setContent] = useState('')
@@ -441,6 +466,94 @@ export function MarkdownStudio({ sessionId, inputActions, useTabInfo }: Markdown
     await refreshFiles(false)
     await openFile(res.data.path)
   }, [effectiveSessionId, newFileName, refreshFiles, openFile])
+
+  const startRenameFile = useCallback((file: MarkdownFileEntry) => {
+    setDeletingPath(null)
+    setRenamingPath(file.path)
+    setRenameDraft(file.name)
+  }, [])
+
+  const handleRenameSubmit = useCallback(
+    async (file: MarkdownFileEntry) => {
+      const trimmed = renameDraft.trim()
+      if (trimmed === '' || fileActionBusy) return
+      const normalized = /\.m(?:d|arkdown)$/iu.test(trimmed) ? trimmed : `${trimmed}.md`
+      const toPath = normalized.includes('/')
+        ? normalized
+        : file.directory !== ''
+          ? `${file.directory}/${normalized}`
+          : normalized
+
+      if (toPath === file.path) {
+        setRenamingPath(null)
+        return
+      }
+
+      setFileActionBusy(true)
+      setErrorMessage(null)
+      try {
+        if (activePathRef.current === file.path && dirtyRef.current) {
+          await saveNow()
+        }
+        const res = await renameWorkspaceMarkdownFile(effectiveSessionId, file.path, toPath)
+        if (!res.ok) {
+          setErrorMessage(res.error.message)
+          showToast(res.error.message)
+          return
+        }
+        setRenamingPath(null)
+        setRenameDraft('')
+        if (activePathRef.current === file.path) {
+          activePathRef.current = res.data.path
+          setActivePath(res.data.path)
+        }
+        await refreshFiles(false)
+        showToast(L(`已重命名为 ${res.data.name}`, `Renamed to ${res.data.name}`))
+      } finally {
+        setFileActionBusy(false)
+      }
+    },
+    [effectiveSessionId, fileActionBusy, refreshFiles, renameDraft, saveNow, showToast],
+  )
+
+  const handleDeleteConfirm = useCallback(
+    async (file: MarkdownFileEntry) => {
+      if (fileActionBusy) return
+      setFileActionBusy(true)
+      setErrorMessage(null)
+      try {
+        const res = await deleteWorkspaceMarkdownFile(effectiveSessionId, file.path)
+        if (!res.ok) {
+          setErrorMessage(res.error.message)
+          showToast(res.error.message)
+          return
+        }
+        setDeletingPath(null)
+        const wasActive = activePathRef.current === file.path
+        const remaining = files.filter(f => f.path !== file.path)
+        if (wasActive) {
+          if (saveTimerRef.current !== null) {
+            clearTimeout(saveTimerRef.current)
+            saveTimerRef.current = null
+          }
+          dirtyRef.current = false
+          activePathRef.current = null
+          setActivePath(null)
+          setContent('')
+          setDiskVersion(undefined)
+          setExternalConflict(false)
+          if (remaining.length > 0) {
+            await openFile(remaining[0]!.path)
+          }
+        }
+        await refreshFiles(false)
+        showToast(L(`已删除 ${file.name}`, `Deleted ${file.name}`))
+      } finally {
+        setFileActionBusy(false)
+      }
+    },
+    [effectiveSessionId, fileActionBusy, files, openFile, refreshFiles, showToast],
+  )
 
   const handleQuoteToChat = useCallback(
     (selectedText: string, instruction: string): boolean => {
@@ -800,20 +913,123 @@ export function MarkdownStudio({ sessionId, inputActions, useTabInfo }: Markdown
               )}
               {filteredFiles.map((file) => {
                 const isActive = file.path === activePath
+                const isRenaming = renamingPath === file.path
+                const isDeleting = deletingPath === file.path
+
+                if (isRenaming) {
+                  return (
+                    <div key={file.path} className={css.fileEditBox}>
+                      <input
+                        type="text"
+                        className={css.searchInput}
+                        aria-label={L('重命名文件', 'Rename file')}
+                        value={renameDraft}
+                        autoFocus
+                        onFocus={e => {
+                          const dot = e.currentTarget.value.lastIndexOf('.')
+                          e.currentTarget.setSelectionRange(0, dot > 0 ? dot : e.currentTarget.value.length)
+                        }}
+                        onChange={e => { setRenameDraft(e.target.value) }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault()
+                            void handleRenameSubmit(file)
+                          } else if (e.key === 'Escape') {
+                            setRenamingPath(null)
+                          }
+                        }}
+                      />
+                      <div className={css.fileEditActions}>
+                        <button
+                          type="button"
+                          className={css.miniBtn}
+                          disabled={fileActionBusy}
+                          onClick={() => { setRenamingPath(null) }}
+                        >
+                          {L('取消', 'Cancel')}
+                        </button>
+                        <button
+                          type="button"
+                          className={`${css.miniBtn} ${css.miniBtnPrimary}`}
+                          disabled={fileActionBusy || renameDraft.trim() === ''}
+                          onClick={() => { void handleRenameSubmit(file) }}
+                        >
+                          {L('确定', 'Save')}
+                        </button>
+                      </div>
+                    </div>
+                  )
+                }
+
+                if (isDeleting) {
+                  return (
+                    <div key={file.path} className={css.fileEditBox} role="alertdialog" aria-label={L('确认删除文件', 'Confirm file deletion')}>
+                      <div className={css.fileDeletePrompt}>
+                        {L(`确认删除「${file.name}」？此操作无法撤销。`, `Delete "${file.name}"? This cannot be undone.`)}
+                      </div>
+                      <div className={css.fileEditActions}>
+                        <button
+                          type="button"
+                          className={css.miniBtn}
+                          disabled={fileActionBusy}
+                          onClick={() => { setDeletingPath(null) }}
+                        >
+                          {L('取消', 'Cancel')}
+                        </button>
+                        <button
+                          type="button"
+                          className={`${css.miniBtn} ${css.miniBtnDanger}`}
+                          disabled={fileActionBusy}
+                          onClick={() => { void handleDeleteConfirm(file) }}
+                        >
+                          {L('确认删除', 'Delete')}
+                        </button>
+                      </div>
+                    </div>
+                  )
+                }
+
                 return (
-                  <button
+                  <div
                     key={file.path}
-                    type="button"
-                    className={`${css.fileItem} ${isActive ? css.fileItemActive : ''}`}
-                    onClick={() => { void openFile(file.path) }}
-                    title={file.path}
+                    className={`${css.fileRow} ${isActive ? css.fileRowActive : ''}`}
                   >
-                    <span className={css.fileName}>{file.name}</span>
-                    <span className={css.fileMeta}>
-                      {file.directory !== '' ? `${file.directory} · ` : ''}
-                      {formatBytes(file.bytes)}
-                    </span>
-                  </button>
+                    <button
+                      type="button"
+                      className={`${css.fileItem} ${isActive ? css.fileItemActive : ''}`}
+                      onClick={() => { void openFile(file.path) }}
+                      title={file.path}
+                    >
+                      <span className={css.fileName}>{file.name}</span>
+                      <span className={css.fileMeta}>
+                        {file.directory !== '' ? `${file.directory} · ` : ''}
+                        {formatBytes(file.bytes)}
+                      </span>
+                    </button>
+                    <div className={css.fileRowActions}>
+                      <button
+                        type="button"
+                        className={css.fileActionBtn}
+                        onClick={() => { startRenameFile(file) }}
+                        title={L('重命名', 'Rename')}
+                        aria-label={L(`重命名 ${file.name}`, `Rename ${file.name}`)}
+                      >
+                        <RenameIcon />
+                      </button>
+                      <button
+                        type="button"
+                        className={`${css.fileActionBtn} ${css.fileActionDanger}`}
+                        onClick={() => {
+                          setRenamingPath(null)
+                          setDeletingPath(file.path)
+                        }}
+                        title={L('删除', 'Delete')}
+                        aria-label={L(`删除 ${file.name}`, `Delete ${file.name}`)}
+                      >
+                        <TrashIcon />
+                      </button>
+                    </div>
+                  </div>
                 )
               })}
             </div>

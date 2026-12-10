@@ -149,4 +149,20 @@ img {
   color: #0f172a;
   overflow-x: auto;
 }
+.tme-mermaid-diagram {
+  margin: 1.1em 0;
+  padding: 14px 16px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  display: flex;
+  justify-content: center;
+  overflow-x: auto;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+.tme-mermaid-diagram svg {
+  max-width: 100%;
+  height: auto;
+}
 `.trim()

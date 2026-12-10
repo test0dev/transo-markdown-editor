@@ -1,4 +1,4 @@
-import type { Image, Paragraph, PhrasingContent, Root, Text } from 'mdast'
+import type { Code, Image, Paragraph, PhrasingContent, Root, Text } from 'mdast'
 import rehypeSanitize, { defaultSchema } from 'rehype-sanitize'
 import rehypeStringify from 'rehype-stringify'
 import remarkGfm from 'remark-gfm'
@@ -13,6 +13,7 @@ import type { ExportOptions, Exporter } from '../types.ts'
 import { prettifyLatex, splitInlineMath } from '../utils/ast.ts'
 import { EXPORT_FORMAT_SPECS } from '../utils/file.ts'
 import { resolveImageData, toImageDataUri } from '../utils/image.ts'
+import { renderMermaidBlocksToSvg } from '../utils/mermaid.ts'
 
 function escapeHtml(text: string): string {
   return text
@@ -92,6 +93,7 @@ export async function renderMarkdownToStandaloneHtml(
   options: ExportOptions = {},
 ): Promise<string> {
   const { text: preprocessed, blocks: mathBlocks } = extractBlockMath(markdown)
+  const mermaidSvgPlaceholders = new Map<string, string>()
 
   const processor = unified()
     .use(remarkParse)
@@ -121,7 +123,30 @@ export async function renderMarkdownToStandaloneHtml(
         }
       })
 
-      // 3. Embed local workspace images as data URIs so HTML & PDF work completely offline
+      // 3. Pre-render Mermaid fenced code blocks into offline vector SVGs (injected post-sanitize)
+      const mermaidTargets: Array<{ node: Code; index: number; parent: { children: unknown[] } }> = []
+      visit(tree, 'code', (node: Code, index, parent) => {
+        if (parent === undefined || index === undefined) return
+        if ((node.lang ?? '').trim().toLowerCase() === 'mermaid' && node.value.trim() !== '') {
+          mermaidTargets.push({ node, index, parent: parent as unknown as { children: unknown[] } })
+        }
+      })
+      if (mermaidTargets.length > 0) {
+        const svgs = await renderMermaidBlocksToSvg(mermaidTargets.map(t => t.node.value))
+        mermaidTargets.forEach((target, i) => {
+          const svg = svgs[i]
+          if (svg !== null && svg !== undefined && svg.includes('<svg')) {
+            const token = `TMEMERMAIDSVG${i}PLACEHOLDER`
+            mermaidSvgPlaceholders.set(token, `<div class="tme-mermaid-diagram">${svg}</div>`)
+            target.parent.children[target.index] = {
+              type: 'paragraph',
+              children: [{ type: 'text', value: token }],
+            }
+          }
+        })
+      }
+
+      // 4. Embed local workspace images as data URIs so HTML & PDF work completely offline
       const imageNodes: Image[] = []
       visit(tree, 'image', (img: Image) => {
         imageNodes.push(img)
@@ -139,7 +164,10 @@ export async function renderMarkdownToStandaloneHtml(
     .use(rehypeSanitize, sanitizeSchema)
     .use(rehypeStringify)
 
-  const rendered = String(await processor.process(preprocessed))
+  let rendered = String(await processor.process(preprocessed))
+  for (const [token, diagramHtml] of mermaidSvgPlaceholders.entries()) {
+    rendered = rendered.replace(`<p>${token}</p>`, diagramHtml).replace(token, diagramHtml)
+  }
   const pageTitle = escapeHtml(options.title?.trim() || 'Markdown Export')
 
   return [

@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { basename, extname } from 'node:path'
 import {
   EXPORT_FORMATS,
@@ -5,11 +6,14 @@ import {
   type ExportDocxRequest,
   type ExportFormat,
   type ExportRequest,
+  type FileDeleteRequest,
+  type FileRenameRequest,
   type FileWriteRequest,
   type ImageUploadRequest,
   type MarkdownSseEvent,
 } from '../shared/protocol.ts'
 import { buildContentDisposition, exportMarkdown } from './export/index.ts'
+import { resolveMermaidBundlePath } from './export/utils/mermaid.ts'
 import { MarkdownWorkspaceManager, WorkspaceError } from './workspace.ts'
 
 const VALID_EXPORT_FORMATS = new Set<string>(EXPORT_FORMATS)
@@ -193,6 +197,36 @@ export function registerRoutes(connection: HostConnectionLike, deps: RouteDeps):
     return json({ ok: true, data })
   })
 
+  mount(ROUTES.rename, ['POST'], async (request) => {
+    let body: Partial<FileRenameRequest>
+    try {
+      body = (await request.json()) as Partial<FileRenameRequest>
+    } catch {
+      throw new WorkspaceError('invalid-json', 'Request body must be valid JSON', 400)
+    }
+    if (typeof body.sessionId !== 'string' || typeof body.fromPath !== 'string' || typeof body.toPath !== 'string') {
+      throw new WorkspaceError('invalid-body', 'sessionId, fromPath, and toPath are required strings', 400)
+    }
+    const workspaceRoot = await requireWorkspace(body.sessionId.trim())
+    const data = await deps.manager.renameMarkdownFile(workspaceRoot, body.fromPath, body.toPath)
+    return json({ ok: true, data })
+  })
+
+  mount(ROUTES.delete, ['POST'], async (request) => {
+    let body: Partial<FileDeleteRequest>
+    try {
+      body = (await request.json()) as Partial<FileDeleteRequest>
+    } catch {
+      throw new WorkspaceError('invalid-json', 'Request body must be valid JSON', 400)
+    }
+    if (typeof body.sessionId !== 'string' || typeof body.path !== 'string') {
+      throw new WorkspaceError('invalid-body', 'sessionId and path are required strings', 400)
+    }
+    const workspaceRoot = await requireWorkspace(body.sessionId.trim())
+    const data = await deps.manager.deleteMarkdownFile(workspaceRoot, body.path)
+    return json({ ok: true, data })
+  })
+
   mount(ROUTES.asset, ['GET'], async (request) => {
     const workspaceRoot = await requireWorkspace(queryParam(request, 'sessionId'))
     const filePath = queryParam(request, 'file')
@@ -336,6 +370,21 @@ export function registerRoutes(connection: HostConnectionLike, deps: RouteDeps):
       body.mode,
       typeof body.content === 'string' ? body.content : undefined,
     )
+  })
+
+  mount(ROUTES.mermaidVendor, ['GET'], async () => {
+    const bundlePath = resolveMermaidBundlePath()
+    if (bundlePath === undefined) {
+      throw new WorkspaceError('not-found', 'Mermaid bundle is not available', 404)
+    }
+    const bytes = await readFile(bundlePath)
+    return new Response(new Uint8Array(bytes), {
+      status: 200,
+      headers: {
+        'content-type': 'application/javascript; charset=utf-8',
+        'cache-control': 'public, max-age=86400',
+      },
+    })
   })
 
   mount(ROUTES.events, ['GET'], async (request) => {

@@ -5,8 +5,10 @@ import {
   type ExportDocxSaveData,
   type ExportFormat,
   type ExportSaveData,
+  type FileDeleteData,
   type FileListData,
   type FileReadData,
+  type FileRenameData,
   type FileWriteData,
   type ImageUploadData,
   type MarkdownSseEvent,
@@ -106,6 +108,51 @@ export async function writeWorkspaceMarkdownFile(
       signal: signal ?? null,
     })
     return await parseEnvelope<FileWriteData>(response)
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') {
+      return { ok: false, error: { code: 'aborted', message: 'aborted' } }
+    }
+    return { ok: false, error: { code: 'io', message: error instanceof Error ? error.message : String(error) } }
+  }
+}
+
+export async function renameWorkspaceMarkdownFile(
+  sessionId: string,
+  fromPath: string,
+  toPath: string,
+  signal?: AbortSignal,
+): Promise<ApiResult<FileRenameData>> {
+  try {
+    const response = await fetch(ROUTES.rename, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'content-type': 'application/json', accept: 'application/json' },
+      body: JSON.stringify({ sessionId, fromPath, toPath }),
+      signal: signal ?? null,
+    })
+    return await parseEnvelope<FileRenameData>(response)
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') {
+      return { ok: false, error: { code: 'aborted', message: 'aborted' } }
+    }
+    return { ok: false, error: { code: 'io', message: error instanceof Error ? error.message : String(error) } }
+  }
+}
+
+export async function deleteWorkspaceMarkdownFile(
+  sessionId: string,
+  filePath: string,
+  signal?: AbortSignal,
+): Promise<ApiResult<FileDeleteData>> {
+  try {
+    const response = await fetch(ROUTES.delete, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'content-type': 'application/json', accept: 'application/json' },
+      body: JSON.stringify({ sessionId, path: filePath }),
+      signal: signal ?? null,
+    })
+    return await parseEnvelope<FileDeleteData>(response)
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') {
       return { ok: false, error: { code: 'aborted', message: 'aborted' } }

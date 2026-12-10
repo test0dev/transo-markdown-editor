@@ -176,6 +176,28 @@ describe('Unified 6-format Markdown Export Engine', () => {
     assert.ok(result.buffer.length > 2000, `Expected non-trivial PDF size, got ${result.buffer.length}`)
   })
 
+  it('renders Mermaid fenced code blocks into offline vector SVGs in HTML and PDF exports', async () => {
+    const mermaidMd = [
+      '# 架构图测试',
+      '',
+      '```mermaid',
+      'flowchart LR',
+      '  A[Markdown AST] --> B[HTML Exporter]',
+      '  B --> C[PDF Print]',
+      '```',
+      '',
+    ].join('\n')
+    const htmlRes = await exportMarkdown('html', mermaidMd, { title: 'Mermaid Test' })
+    const html = htmlRes.buffer.toString('utf8')
+    assert.match(html, /class="tme-mermaid-diagram"/)
+    assert.match(html, /<svg\b/)
+    assert.match(html, /Markdown AST/)
+
+    const pdfRes = await exportMarkdown('pdf', mermaidMd, { title: 'Mermaid Test' })
+    assert.equal(pdfRes.buffer.subarray(0, 5).toString('ascii'), '%PDF-')
+    assert.ok(pdfRes.buffer.length > 3000)
+  })
+
   it('saves .md sibling export as <stem>-export.md without overwriting the source document', async () => {
     const root = await mkdtemp(join(tmpdir(), 'tme-md-sibling-'))
     const manager = new MarkdownWorkspaceManager()

@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { watch, type FSWatcher } from 'node:fs'
 import { mkdir, readdir, readFile, realpath, rename, stat, unlink, writeFile } from 'node:fs/promises'
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
-import type { FileListData, FileReadData, FileWriteData, MarkdownFileEntry, MarkdownSseEvent } from '../shared/protocol.ts'
+import type { FileDeleteData, FileListData, FileReadData, FileRenameData, FileWriteData, MarkdownFileEntry, MarkdownSseEvent } from '../shared/protocol.ts'
 
 const MAX_DEPTH = 8
 const MAX_FILES = 500
@@ -489,6 +489,54 @@ export class MarkdownWorkspaceManager {
       absolutePath: targetAbs,
       bytes: bytes.byteLength,
     }
+  }
+
+  /** Rename or move an existing Markdown file inside the session workspace. */
+  async renameMarkdownFile(
+    workspaceRoot: string,
+    fromPath: string,
+    toPath: string,
+  ): Promise<FileRenameData> {
+    const src = await this.resolveExistingFile(workspaceRoot, fromPath, true)
+    const dst = await this.resolveWritableTarget(workspaceRoot, toPath, true)
+
+    if (src.absReal === dst.targetAbs) {
+      return {
+        fromPath: src.relPosix,
+        path: dst.relPosix,
+        absolutePath: dst.targetAbs,
+        name: basename(dst.targetAbs),
+      }
+    }
+
+    if (dst.exists) {
+      throw new WorkspaceError('already-exists', `Target file already exists: ${dst.relPosix}`, 409)
+    }
+
+    const parentDir = dirname(dst.targetAbs)
+    await mkdir(parentDir, { recursive: true })
+    const parentReal = await realpath(parentDir)
+    if (!isWithinRoot(src.rootReal, parentReal)) {
+      throw new WorkspaceError('outside-workspace', 'Target parent directory escapes the workspace', 403)
+    }
+    const finalAbs = join(parentReal, basename(dst.targetAbs))
+    await rename(src.absReal, finalAbs)
+    const finalRel = toPosix(relative(src.rootReal, finalAbs))
+    this.notifyTreeChanged(src.rootReal)
+    return {
+      fromPath: src.relPosix,
+      path: finalRel,
+      absolutePath: finalAbs,
+      name: basename(finalAbs),
+    }
+  }
+
+  /** Delete an existing Markdown file inside the session workspace. */
+  async deleteMarkdownFile(workspaceRoot: string, filePath: string): Promise<FileDeleteData> {
+    const src = await this.resolveExistingFile(workspaceRoot, filePath, true)
+    await unlink(src.absReal)
+    this.notifyTreeChanged(src.rootReal)
+    return { path: src.relPosix }
   }
 
   /**

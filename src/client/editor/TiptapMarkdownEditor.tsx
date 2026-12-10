@@ -13,6 +13,7 @@ import '../simple/components/tiptap-node/math-node/math-node.css'
 import '../simple/components/tiptap-templates/simple/simple-editor.css'
 import '../simple/tokens.css'
 import { SimpleToolbar } from '../simple/components/tiptap-templates/simple/simple-toolbar.tsx'
+import { TableContextBar } from '../simple/components/tiptap-ui/table-dropdown-menu/table-dropdown-menu.tsx'
 import { createMarkdownExtensions } from './extensions.ts'
 import { ImageSourceContext } from './image-source.tsx'
 import { SelectionQuotePopover } from './SelectionQuotePopover.tsx'
@@ -202,6 +203,8 @@ export function TiptapMarkdownEditor({
     <div ref={containerRef} className="simple-editor-wrapper">
       <EditorContext.Provider value={{ editor }}>
         {showToolbar && <SimpleToolbar onUploadImage={uploadImage} />}
+
+        <TableContextBar editor={editor} />
 
         {mathEdit !== null && (
           <form

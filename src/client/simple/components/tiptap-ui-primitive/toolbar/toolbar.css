@@ -1,13 +1,13 @@
 :root {
   --tt-toolbar-height: 2.75rem;
   --tt-safe-area-bottom: env(safe-area-inset-bottom, 0px);
-  --tt-toolbar-bg-color: var(--white);
-  --tt-toolbar-border-color: var(--tt-gray-light-a-100);
+  --tt-toolbar-bg-color: var(--dsw-alias-bg-base, var(--white));
+  --tt-toolbar-border-color: var(--dsw-alias-border-l2, var(--tt-gray-light-a-100));
 }
 
-:is(.dark, [data-ds-dark-theme]) {
-  --tt-toolbar-bg-color: var(--black);
-  --tt-toolbar-border-color: var(--tt-gray-dark-a-50);
+:is(.dark, [data-ds-dark-theme], [data-theme="dark"]) {
+  --tt-toolbar-bg-color: var(--dsw-alias-bg-base, var(--black));
+  --tt-toolbar-border-color: var(--dsw-alias-border-l2, var(--tt-gray-dark-a-100));
 }
 
 .tiptap-toolbar {

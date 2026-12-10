@@ -12,6 +12,7 @@ import { ImageUploadButton, type ImageUploadHandler } from "../../tiptap-ui/imag
 import { LinkPopover } from "../../tiptap-ui/link-popover"
 import { ListDropdownMenu } from "../../tiptap-ui/list-dropdown-menu"
 import { MarkButton } from "../../tiptap-ui/mark-button"
+import { TableDropdownMenu } from "../../tiptap-ui/table-dropdown-menu/table-dropdown-menu.tsx"
 import { TextAlignButton } from "../../tiptap-ui/text-align-button"
 import { UndoRedoButton } from "../../tiptap-ui/undo-redo-button"
 
@@ -67,6 +68,7 @@ export function SimpleToolbar({ onUploadImage }: SimpleToolbarProps) {
       <ToolbarSeparator />
 
       <ToolbarGroup>
+        <TableDropdownMenu />
         <ImageUploadButton onUploadImage={onUploadImage} />
       </ToolbarGroup>
     </Toolbar>

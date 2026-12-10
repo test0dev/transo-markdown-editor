@@ -17,6 +17,7 @@ import { Markdown } from '@tiptap/markdown'
 import { StarterKit } from '@tiptap/starter-kit'
 import { ImageUploadNode } from '../simple/components/tiptap-node/image-upload-node/image-upload-node-extension.ts'
 import { MAX_FILE_SIZE, MAX_IMAGE_UPLOAD_FILES } from '../simple/lib/tiptap-utils.ts'
+import { EnhancedCodeBlock } from './code-block-node.tsx'
 import { ResolvedImage } from './image-source.tsx'
 
 const WHITESPACE = /\s/u
@@ -190,12 +191,14 @@ export function createMarkdownExtensions({
 }: MarkdownExtensionOptions = {}): Extensions {
   return [
     StarterKit.configure({
+      codeBlock: false,
       horizontalRule: false,
       link: {
         openOnClick: false,
         enableClickSelection: true,
       },
     }),
+    EnhancedCodeBlock,
     Markdown.configure({
       markedOptions: {
         gfm: true,

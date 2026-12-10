@@ -5,9 +5,76 @@
   --tt-table-selected-bg: var(--tt-selection-color);
 }
 
-:is(.dark, [data-ds-dark-theme]) .tiptap.ProseMirror {
+:is(.dark, [data-ds-dark-theme], [data-theme="dark"]) .tiptap.ProseMirror {
   --tt-table-header-bg: var(--dsw-alias-bg-layer-1, var(--tt-gray-dark-a-100));
   --tt-table-stripe-bg: var(--tt-gray-dark-a-50);
+}
+
+/* Contextual Table Action Bar */
+.tme-table-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 5px 10px;
+  border-bottom: 1px solid var(--dsw-alias-border-l2, var(--tt-border-color));
+  background: var(--dsw-alias-bg-layer-1, var(--tt-sidebar-bg-color));
+  color: var(--dsw-alias-label-secondary, var(--tt-theme-text));
+  flex-shrink: 0;
+}
+
+.tme-table-bar-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-tertiary, var(--tt-gray-light-500));
+  margin-right: 4px;
+  white-space: nowrap;
+}
+
+.tme-table-bar-btn {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 7px;
+  border: 1px solid var(--dsw-alias-border-l2, var(--tt-border-color));
+  border-radius: 5px;
+  background: transparent;
+  color: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 110ms ease, color 110ms ease;
+}
+
+.tme-table-bar-btn:hover:not(:disabled) {
+  background: var(--dsw-alias-interactive-bg-hover, var(--tt-gray-light-a-100));
+  color: var(--dsw-alias-label-primary, var(--tt-theme-text));
+}
+
+:is(.dark, [data-ds-dark-theme], [data-theme="dark"]) .tme-table-bar-btn:hover:not(:disabled) {
+  background: var(--dsw-alias-interactive-bg-hover, var(--tt-gray-dark-a-100));
+}
+
+.tme-table-bar-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.tme-table-bar-danger {
+  color: var(--dsw-alias-state-error-primary, #dc2626);
+}
+
+.tme-table-bar-danger:hover:not(:disabled) {
+  background: var(--dsw-alias-interactive-bg-hover-danger, rgba(239, 68, 68, 0.14));
+  color: var(--dsw-alias-state-error-primary, #ef4444);
+}
+
+.tme-table-bar-sep {
+  width: 1px;
+  height: 14px;
+  margin: 0 2px;
+  background: var(--dsw-alias-border-l2, var(--tt-border-color));
 }
 
 /* =====================
