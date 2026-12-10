@@ -1,15 +1,17 @@
 import { createElement, type ComponentType, type ReactNode } from 'react'
 import { PACKAGE_ID, PLUGIN_ID, TAB_KIND } from '../shared/protocol.ts'
+import { fileAddressBasename, isMarkdownFilePath, parseSessionFileAddress } from './file-address.ts'
 import { L } from './i18n.ts'
 import { MarkdownStudio } from './MarkdownStudio.tsx'
-import css from './studio.module.css'
 
 interface ClientSidebarTabsLike {
   register(def: {
     readonly id: string
     readonly kind: string
+    readonly patterns?: readonly string[]
     readonly priority?: 'extension' | 'builtin' | 'fallback'
-    readonly title: () => string
+    readonly canOpen?: (address: string) => boolean
+    readonly title: (address: string) => string
     readonly keepMounted?: boolean
     readonly guide?: ReadonlyArray<{
       readonly id: string
@@ -19,10 +21,6 @@ interface ClientSidebarTabsLike {
       readonly icon?: ComponentType
     }>
   }): () => void
-}
-
-interface ClientSidebarRightLike {
-  openTab(kind: string, options?: Record<string, unknown>): void
 }
 
 interface ClientSlotsLike {
@@ -43,14 +41,13 @@ interface ClientSlotsLike {
 interface ClientContextLike {
   readonly slots: ClientSlotsLike
   readonly sidebarRightTabs: ClientSidebarTabsLike
-  readonly sidebarRight?: ClientSidebarRightLike
   effect(fn: () => void | (() => void), label?: string): () => void
 }
 
 export const name = `${PLUGIN_ID}-client`
-export const inject = ['slots', 'sidebarRightTabs', 'sidebarRight']
+export const inject = ['slots', 'sidebarRightTabs']
 
-function MarkdownIcon({ size = 16 }: { readonly size?: number }): ReactNode {
+function MarkdownIcon({ size = 18 }: { readonly size?: number }): ReactNode {
   return createElement(
     'svg',
     {
@@ -75,14 +72,20 @@ function GuideIcon(): ReactNode {
 }
 
 export function apply(ctx: ClientContextLike): void {
-  // 1. Register dedicated right-sidebar tab type ("Markdown 编辑器")
+  // 1. Register dedicated right-sidebar tab type claiming `.md` / `.markdown` session files
+  // at `extension` priority so opening any Markdown file from a session opens our dedicated panel by default.
   ctx.effect(
     () =>
       ctx.sidebarRightTabs.register({
         id: PACKAGE_ID,
         kind: TAB_KIND,
         priority: 'extension',
-        title: () => L('Markdown 编辑器', 'Markdown Editor'),
+        patterns: ['*.md', '*.markdown'],
+        canOpen: (address: string) => {
+          const parsed = parseSessionFileAddress(address)
+          return parsed !== undefined && isMarkdownFilePath(parsed.path)
+        },
+        title: (address: string) => fileAddressBasename(address) ?? L('Markdown 编辑器', 'Markdown Editor'),
         keepMounted: true,
         guide: [
           {
@@ -101,7 +104,7 @@ export function apply(ctx: ClientContextLike): void {
     `${PLUGIN_ID}: sidebar tab`,
   )
 
-  // 2. Register right-sidebar tab body (receives sessionId + DSH auto-injected inputActions)
+  // 2. Register right-sidebar tab body (receives sessionId, useTabInfo, and DSH auto-injected inputActions)
   ctx.effect(
     () =>
       ctx.slots.inject('sidebar.right.pane.tab', () =>
@@ -115,39 +118,5 @@ export function apply(ctx: ClientContextLike): void {
         ),
       ),
     `${PLUGIN_ID}: sidebar body`,
-  )
-
-  // 3. Register one-click open button in the conversation session header bar
-  ctx.effect(
-    () =>
-      ctx.slots.inject('conversation.session.header.utilities', () =>
-        ctx.slots.register(
-          {
-            name: 'conversation.session.header.utilities',
-            id: PLUGIN_ID,
-            order: 35,
-          },
-          function OpenMarkdownEditorAction() {
-            return createElement(
-              'button',
-              {
-                type: 'button',
-                className: css.headerUtilityBtn,
-                title: L('在右侧打开 Markdown 专属编辑区', 'Open Markdown Editor in right sidebar'),
-                onClick: () => {
-                  try {
-                    ctx.sidebarRight?.openTab(TAB_KIND)
-                  } catch {
-                    /* ignore when no active session surface is mounted */
-                  }
-                },
-              },
-              createElement(MarkdownIcon, { size: 14 }),
-              createElement('span', null, 'Markdown'),
-            )
-          },
-        ),
-      ),
-    `${PLUGIN_ID}: header utility button`,
   )
 }

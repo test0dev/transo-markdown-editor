@@ -172,26 +172,26 @@ export class MarkdownWorkspaceManager {
     relPosix: string
   }> {
     const rootReal = await this.resolveRoot(workspaceRoot)
-    const clean = sanitizeRelativeInput(rawPath)
-    if (isAbsolute(rawPath) && !isWithinRoot(rootReal, resolve(rawPath))) {
-      throw new WorkspaceError('outside-workspace', 'Path is outside the workspace', 403)
+    const trimmed = rawPath.trim()
+    if (trimmed === '' || trimmed.includes('\0')) {
+      throw new WorkspaceError('invalid-path', 'File path is required', 400)
     }
-    const candidate = isAbsolute(rawPath) ? resolve(rawPath) : resolve(rootReal, clean)
-    if (!isWithinRoot(rootReal, candidate)) {
+    const candidate = isAbsolute(trimmed) ? resolve(trimmed) : resolve(rootReal, sanitizeRelativeInput(trimmed))
+    if (!isAbsolute(trimmed) && !isWithinRoot(rootReal, candidate)) {
       throw new WorkspaceError('outside-workspace', 'Path escapes the workspace', 403)
     }
     let absReal: string
     try {
       absReal = await realpath(candidate)
     } catch {
-      throw new WorkspaceError('not-found', `File not found: ${clean}`, 404)
+      throw new WorkspaceError('not-found', `File not found: ${trimmed}`, 404)
     }
     if (!isWithinRoot(rootReal, absReal)) {
-      throw new WorkspaceError('outside-workspace', 'Resolved symlink escapes the workspace', 403)
+      throw new WorkspaceError('outside-workspace', 'Path is outside the workspace', 403)
     }
     const info = await stat(absReal)
     if (!info.isFile()) {
-      throw new WorkspaceError('not-file', `Path is not a regular file: ${clean}`, 400)
+      throw new WorkspaceError('not-file', `Path is not a regular file: ${trimmed}`, 400)
     }
     const relPosix = toPosix(relative(rootReal, absReal))
     if (requireMarkdown && !isMarkdownPath(relPosix)) {

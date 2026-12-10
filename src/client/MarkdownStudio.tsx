@@ -9,6 +9,7 @@ import {
   writeWorkspaceMarkdownFile,
 } from './api.ts'
 import { TiptapMarkdownEditor } from './editor/TiptapMarkdownEditor.tsx'
+import { parseSessionFileAddress } from './file-address.ts'
 import { L } from './i18n.ts'
 import {
   buildSelectionQuoteDraft,
@@ -17,10 +18,19 @@ import {
 } from './quote.ts'
 import css from './studio.module.css'
 
+export interface SidebarTabInfoLike {
+  readonly tab: {
+    readonly contentId?: string
+    readonly navigation?: { readonly address?: string }
+  }
+}
+
 export interface MarkdownStudioProps {
   readonly sessionId: string
   /** Provided automatically by DSH uiSession for every session-scoped slot. */
   readonly inputActions?: SessionInputActionsLike
+  /** Provided automatically by DSH sidebar.right.pane.tab slot. */
+  readonly useTabInfo?: () => SidebarTabInfoLike
 }
 
 type SaveState = 'saved' | 'dirty' | 'saving' | 'synced' | 'error'
@@ -54,12 +64,18 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
-export function MarkdownStudio({ sessionId, inputActions }: MarkdownStudioProps) {
+export function MarkdownStudio({ sessionId, inputActions, useTabInfo }: MarkdownStudioProps) {
+  const tabInfo = useTabInfo?.()
+  const tabAddress = tabInfo?.tab.navigation?.address ?? tabInfo?.tab.contentId
+  const addressedFile = useMemo(() => parseSessionFileAddress(tabAddress), [tabAddress])
+  const effectiveSessionId = addressedFile?.sessionId ?? sessionId
+  const addressedPath = addressedFile?.path ?? null
+
   const [files, setFiles] = useState<readonly MarkdownFileEntry[]>([])
   const [filesLoading, setFilesLoading] = useState(true)
   const [filesError, setFilesError] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
-  const [drawerOpen, setDrawerOpen] = useState(true)
+  const [drawerOpen, setDrawerOpen] = useState(() => addressedPath === null)
   const [viewMode, setViewMode] = useState<ViewMode>('rich')
 
   const [creatingFile, setCreatingFile] = useState(false)
@@ -123,7 +139,7 @@ export function MarkdownStudio({ sessionId, inputActions }: MarkdownStudioProps)
       setSaveState('saving')
       setErrorMessage(null)
 
-      const res = await writeWorkspaceMarkdownFile(sessionId, targetPath, snapshotContent, {
+      const res = await writeWorkspaceMarkdownFile(effectiveSessionId, targetPath, snapshotContent, {
         expectedVersion,
       })
 
@@ -160,7 +176,7 @@ export function MarkdownStudio({ sessionId, inputActions }: MarkdownStudioProps)
       }
       return res.ok
     },
-    [sessionId],
+    [effectiveSessionId],
   )
 
   const openFile = useCallback(
@@ -170,7 +186,7 @@ export function MarkdownStudio({ sessionId, inputActions }: MarkdownStudioProps)
       }
       if (options.silent !== true) setFileLoading(true)
       setErrorMessage(null)
-      const res = await readWorkspaceMarkdownFile(sessionId, targetPath)
+      const res = await readWorkspaceMarkdownFile(effectiveSessionId, targetPath)
       if (options.silent !== true) setFileLoading(false)
       if (!res.ok) {
         if (res.error.code !== 'aborted') {
@@ -189,14 +205,14 @@ export function MarkdownStudio({ sessionId, inputActions }: MarkdownStudioProps)
       setExternalConflict(false)
       setSaveState(options.silent === true ? 'synced' : 'saved')
     },
-    [sessionId, saveNow],
+    [effectiveSessionId, saveNow],
   )
 
   const refreshFiles = useCallback(
     async (autoSelectFirst = false) => {
       setFilesLoading(true)
       setFilesError(null)
-      const res = await listWorkspaceMarkdownFiles(sessionId)
+      const res = await listWorkspaceMarkdownFiles(effectiveSessionId)
       setFilesLoading(false)
       if (!res.ok) {
         if (res.error.code !== 'aborted') {
@@ -209,10 +225,10 @@ export function MarkdownStudio({ sessionId, inputActions }: MarkdownStudioProps)
         await openFile(res.data.files[0]!.path)
       }
     },
-    [sessionId, openFile],
+    [effectiveSessionId, openFile],
   )
 
-  // Initial workspace file list load on session mount / session switch.
+  // Initial load on session mount / session switch / direct `.md` resource tab open.
   useEffect(() => {
     activePathRef.current = null
     setActivePath(null)
@@ -221,8 +237,13 @@ export function MarkdownStudio({ sessionId, inputActions }: MarkdownStudioProps)
     dirtyRef.current = false
     setExternalConflict(false)
     setErrorMessage(null)
-    void refreshFiles(true)
-  }, [sessionId, refreshFiles])
+    if (addressedPath !== null) {
+      void openFile(addressedPath)
+      void refreshFiles(false)
+    } else {
+      void refreshFiles(true)
+    }
+  }, [effectiveSessionId, addressedPath, openFile, refreshFiles])
 
   // Live SSE watcher for external edits (e.g. when the AI agent in the left chat updates the file).
   useEffect(() => {
@@ -233,7 +254,7 @@ export function MarkdownStudio({ sessionId, inputActions }: MarkdownStudioProps)
     const connect = async (): Promise<void> => {
       while (!closed && !controller.signal.aborted) {
         try {
-          await consumeWorkspaceEvents(sessionId, controller.signal, (event) => {
+          await consumeWorkspaceEvents(effectiveSessionId, controller.signal, (event) => {
             if (event.type === 'tree-changed') {
               void refreshFiles(false)
               return
@@ -263,7 +284,7 @@ export function MarkdownStudio({ sessionId, inputActions }: MarkdownStudioProps)
       if (retryTimer !== undefined) clearTimeout(retryTimer)
       controller.abort()
     }
-  }, [sessionId, openFile, refreshFiles])
+  }, [effectiveSessionId, openFile, refreshFiles])
 
   // Keyboard shortcut: Cmd/Ctrl + S flushes save immediately.
   useEffect(() => {
@@ -298,7 +319,7 @@ export function MarkdownStudio({ sessionId, inputActions }: MarkdownStudioProps)
     if (raw === '') return
     const normalized = /\.m(?:d|arkdown)$/iu.test(raw) ? raw : `${raw}.md`
     const title = normalized.split('/').at(-1)?.replace(/\.m(?:d|arkdown)$/iu, '') ?? 'Untitled'
-    const res = await writeWorkspaceMarkdownFile(sessionId, normalized, `# ${title}\n\n`, { create: true })
+    const res = await writeWorkspaceMarkdownFile(effectiveSessionId, normalized, `# ${title}\n\n`, { create: true })
     if (!res.ok) {
       setErrorMessage(res.error.message)
       return
@@ -307,7 +328,7 @@ export function MarkdownStudio({ sessionId, inputActions }: MarkdownStudioProps)
     setNewFileName('')
     await refreshFiles(false)
     await openFile(res.data.path)
-  }, [sessionId, newFileName, refreshFiles, openFile])
+  }, [effectiveSessionId, newFileName, refreshFiles, openFile])
 
   const handleQuoteToChat = useCallback(
     (selectedText: string, instruction: string): boolean => {
@@ -334,9 +355,9 @@ export function MarkdownStudio({ sessionId, inputActions }: MarkdownStudioProps)
     (source: string) => {
       const current = activePathRef.current
       if (current === null) return source
-      return buildAssetImageUrl(sessionId, current, source)
+      return buildAssetImageUrl(effectiveSessionId, current, source)
     },
-    [sessionId],
+    [effectiveSessionId],
   )
 
   const handleUploadImage = useCallback(
@@ -345,7 +366,7 @@ export function MarkdownStudio({ sessionId, inputActions }: MarkdownStudioProps)
       if (current === null) {
         throw new Error(L('请先打开一个 Markdown 文档', 'Open a Markdown file first'))
       }
-      const res = await uploadWorkspaceImage(sessionId, current, file)
+      const res = await uploadWorkspaceImage(effectiveSessionId, current, file)
       if (!res.ok) {
         showToast(res.error.message)
         throw new Error(res.error.message)
@@ -353,7 +374,7 @@ export function MarkdownStudio({ sessionId, inputActions }: MarkdownStudioProps)
       showToast(L(`图片已保存到 ${res.data.relativeSrc}`, `Image saved to ${res.data.relativeSrc}`))
       return res.data.relativeSrc
     },
-    [sessionId, showToast],
+    [effectiveSessionId, showToast],
   )
 
   const rawLineCount = useMemo(() => {
@@ -643,7 +664,7 @@ export function MarkdownStudio({ sessionId, inputActions }: MarkdownStudioProps)
           </div>
         ) : (
           <TiptapMarkdownEditor
-            key={`${sessionId}:${activePath}`}
+            key={`${effectiveSessionId}:${activePath}`}
             filePath={activePath}
             content={content}
             externalRevision={externalRevision}
