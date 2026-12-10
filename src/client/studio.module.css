@@ -6,9 +6,16 @@
   width: 100%;
   min-height: 0;
   min-width: 0;
+  box-sizing: border-box;
   background: var(--bg-page, var(--bg-surface, #ffffff));
   color: var(--text-primary, #18181b);
   font-family: inherit;
+}
+
+.studio *,
+.studio *::before,
+.studio *::after {
+  box-sizing: border-box;
 }
 
 .topbar {
@@ -43,14 +50,16 @@
   align-items: center;
   justify-content: center;
   gap: 5px;
+  box-sizing: border-box;
   height: 28px;
-  padding: 0 8px;
+  padding: 0 9px;
   border: 1px solid var(--border-subtle, rgba(128, 128, 128, 0.22));
   border-radius: 7px;
   background: transparent;
   color: var(--text-secondary, inherit);
   font-size: 12px;
   font-weight: 500;
+  line-height: 1;
   cursor: pointer;
   white-space: nowrap;
   transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
@@ -77,6 +86,7 @@
   position: relative;
   display: inline-flex;
   align-items: center;
+  height: 28px;
 }
 
 .exportMenu {
@@ -236,6 +246,7 @@
 .modeTabs {
   display: inline-flex;
   align-items: center;
+  box-sizing: border-box;
   padding: 2px;
   gap: 2px;
   height: 28px;
@@ -248,6 +259,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  box-sizing: border-box;
   width: 26px;
   height: 22px;
   padding: 0;
@@ -320,15 +332,18 @@
 }
 
 .filePathPill {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 6px;
+  box-sizing: border-box;
+  height: 28px;
   min-width: 0;
-  padding: 3px 8px;
-  border-radius: 6px;
+  padding: 0 9px;
+  border-radius: 7px;
   background: var(--bg-subtle, rgba(128, 128, 128, 0.08));
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 500;
+  line-height: 1;
   color: var(--text-primary, inherit);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -345,10 +360,12 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 2px 8px;
+  box-sizing: border-box;
+  height: 28px;
+  padding: 0 10px;
   border-radius: 999px;
   font-size: 11.5px;
-  line-height: 1.5;
+  line-height: 1;
   color: var(--text-muted, #71717a);
   background: var(--bg-subtle, rgba(128, 128, 128, 0.1));
   white-space: nowrap;

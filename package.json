@@ -1,6 +1,6 @@
 {
   "name": "@transo/transo-markdown-editor",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "license": "MIT",
   "author": "Transo",
   "description": "Standalone right-sidebar Tiptap Markdown editor with live workspace sync and selection-to-chat quote popover for DeepSeek Harness",
