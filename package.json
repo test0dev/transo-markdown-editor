@@ -1,9 +1,9 @@
 {
   "name": "@transo/transo-markdown-editor",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "license": "MIT",
   "author": "Transo",
-  "description": "Standalone right-sidebar Tiptap Markdown editor with live workspace sync and selection-to-chat quote popover for DeepSeek Harness",
+  "description": "Edit and preview Markdown with tables, math formulas, Mermaid diagrams, syntax highlighting, quote-to-chat, and export to Word, PDF, PPT, Excel, and HTML.",
   "homepage": "https://github.com/test0dev/transo-markdown-editor#readme",
   "repository": {
     "type": "git",

@@ -94,8 +94,8 @@ export function apply(ctx: ClientContextLike): void {
             title: () => L('Markdown 编辑器', 'Markdown Editor'),
             description: () =>
               L(
-                '左侧对话 + 右侧专属 Tiptap 编辑区，选中文本即可引用到主会话协作修改',
-                'Dedicated Tiptap Markdown editor beside chat with selection quote-to-chat',
+                '编辑和预览 Markdown 文档，支持表格、公式、Mermaid 图表、选中引用到对话与多格式导出',
+                'Edit and preview Markdown with tables, math, Mermaid diagrams, quote-to-chat, and multi-format export',
               ),
             icon: GuideIcon,
           },

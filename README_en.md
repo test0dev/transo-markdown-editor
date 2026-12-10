@@ -1,27 +1,16 @@
-# @transo/transo-markdown-editor
+# Markdown Editor
 
-A standalone, zero-kernel-modification right-sidebar **Tiptap Markdown Editor** plugin for DeepSeek Harness (DSH).
+A Markdown editor and preview plugin for DeepSeek Harness.
 
-## Highlights
+## Features
 
-- **Main Chat on the Left + Dedicated Markdown Studio on the Right**: Registers its own right-sidebar tab (`sidebarRightTabs`) and a one-click `Markdown` button in the conversation header bar — completely independent of the built-in document preview, enabling direct in-place saving with zero flicker on both vanilla DSH and Transo DSH.
-- **Full Tiptap Scientific Markdown Support**: GFM tables, KaTeX inline & block math (with click-to-edit LaTeX bar and currency-safe tokenization), task lists, highlights, lossless `<sub>`/`<sup>`, code blocks, and workspace-relative local images.
-- **Selection Floating Quote Popover**: Selecting any text pops up a compact floating card with file/line-range detection, quick edit chips, and an optional adjustment note input. Clicking **Quote to Chat** inserts a native DSH Quote chip + instruction into the main session composer so you can review and send manually.
-- **Flicker-Free Bidirectional Sync**: Atomic writes with optimistic version checks, self-write echo suppression on the Host watcher, and live SSE refresh when the AI agent edits the file on disk.
+- **Rich-Text & Raw Markdown Modes**: Switch seamlessly between WYSIWYG rich-text editing and raw Markdown source editing, with full light and dark mode support.
+- **Technical & Scientific Markdown**: Supports GFM tables with visual row/column editing, KaTeX inline and block math formulas (click to edit), Mermaid diagrams, syntax-highlighted code blocks with one-click copy, task lists, highlights, subscripts/superscripts, and workspace-relative local images.
+- **Quote Selection to Chat**: Select any text in a document to attach edit notes and insert it directly into the chat composer as a quote.
+- **File Management & Live Sync**: Browse, create, rename, and delete workspace Markdown files with auto-save (`⌘S` / `Ctrl+S` for immediate save) and real-time sync when files change on disk.
+- **Multi-Format Export**: Export documents to Markdown (`.md`), Word (`.docx`), Excel (`.xlsx`), PowerPoint (`.pptx`), PDF (`.pdf`), and HTML (`.html`), either as a browser download or saved directly into the workspace.
 
-## Standalone Local Playground
-
-Preview the full left-chat + right-Tiptap-studio workflow (with real workspace HTTP/SSE sync and native-style Quote chips) directly in your browser without launching DSH:
-
-```bash
-pnpm install
-pnpm --dir examples install
-pnpm dev
-```
-
-Then open `http://127.0.0.1:5195`.
-
-## Development
+## Development & Verification
 
 ```bash
 pnpm install
