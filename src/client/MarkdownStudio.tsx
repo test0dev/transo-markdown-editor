@@ -5,6 +5,7 @@ import {
   consumeWorkspaceEvents,
   listWorkspaceMarkdownFiles,
   readWorkspaceMarkdownFile,
+  uploadWorkspaceImage,
   writeWorkspaceMarkdownFile,
 } from './api.ts'
 import { TiptapMarkdownEditor } from './editor/TiptapMarkdownEditor.tsx'
@@ -316,6 +317,23 @@ export function MarkdownStudio({ sessionId, inputActions }: MarkdownStudioProps)
     [sessionId],
   )
 
+  const handleUploadImage = useCallback(
+    async (file: File): Promise<string> => {
+      const current = activePathRef.current
+      if (current === null) {
+        throw new Error(L('请先打开一个 Markdown 文档', 'Open a Markdown file first'))
+      }
+      const res = await uploadWorkspaceImage(sessionId, current, file)
+      if (!res.ok) {
+        showToast(res.error.message)
+        throw new Error(res.error.message)
+      }
+      showToast(L(`图片已保存到 ${res.data.relativeSrc}`, `Image saved to ${res.data.relativeSrc}`))
+      return res.data.relativeSrc
+    },
+    [sessionId, showToast],
+  )
+
   const filteredFiles = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
     if (q === '') return files
@@ -554,6 +572,7 @@ export function MarkdownStudio({ sessionId, inputActions }: MarkdownStudioProps)
             showToolbar={toolbarOpen}
             canQuote={inputActions !== undefined}
             resolveImage={resolveImage}
+            onUploadImage={handleUploadImage}
             onChange={handleEditorChange}
             onQuoteToChat={handleQuoteToChat}
           />

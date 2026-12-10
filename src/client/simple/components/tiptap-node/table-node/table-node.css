@@ -1,0 +1,68 @@
+.tiptap.ProseMirror {
+  --tt-table-border-color: var(--dsw-alias-border-l2, var(--tt-border-color));
+  --tt-table-header-bg: var(--dsw-alias-bg-layer-1, var(--tt-gray-light-a-100));
+  --tt-table-stripe-bg: var(--tt-gray-light-a-50);
+  --tt-table-selected-bg: var(--tt-selection-color);
+}
+
+:is(.dark, [data-ds-dark-theme]) .tiptap.ProseMirror {
+  --tt-table-header-bg: var(--dsw-alias-bg-layer-1, var(--tt-gray-dark-a-100));
+  --tt-table-stripe-bg: var(--tt-gray-dark-a-50);
+}
+
+/* =====================
+   TABLES
+   ===================== */
+.tiptap.ProseMirror .tableWrapper {
+  margin: 1.25rem 0;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.tiptap.ProseMirror table {
+  border-collapse: collapse;
+  margin: 0;
+  table-layout: auto;
+  width: 100%;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+.tiptap.ProseMirror th,
+.tiptap.ProseMirror td {
+  border: 1px solid var(--tt-table-border-color);
+  box-sizing: border-box;
+  min-width: 4rem;
+  padding: 0.5rem 0.75rem;
+  position: relative;
+  vertical-align: top;
+}
+
+.tiptap.ProseMirror th {
+  background-color: var(--tt-table-header-bg);
+  font-weight: 600;
+  text-align: left;
+}
+
+.tiptap.ProseMirror tbody tr:nth-child(even) td {
+  background-color: var(--tt-table-stripe-bg);
+}
+
+.tiptap.ProseMirror th > p,
+.tiptap.ProseMirror td > p {
+  margin: 0;
+}
+
+.tiptap.ProseMirror th > p + p,
+.tiptap.ProseMirror td > p + p {
+  margin-top: 0.5rem;
+}
+
+.tiptap.ProseMirror .selectedCell::after {
+  background: var(--tt-table-selected-bg);
+  content: "";
+  inset: 0;
+  pointer-events: none;
+  position: absolute;
+  z-index: 2;
+}

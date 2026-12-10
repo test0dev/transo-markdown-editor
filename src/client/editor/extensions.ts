@@ -3,7 +3,7 @@ import { mergeAttributes } from '@tiptap/core'
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 import { Highlight } from '@tiptap/extension-highlight'
 import { HorizontalRule as TiptapHorizontalRule } from '@tiptap/extension-horizontal-rule'
-import { Image, type ImageOptions } from '@tiptap/extension-image'
+import { Image } from '@tiptap/extension-image'
 import { TaskItem, TaskList } from '@tiptap/extension-list'
 import { BlockMath, InlineMath } from '@tiptap/extension-mathematics'
 import { Placeholder } from '@tiptap/extension-placeholder'
@@ -15,6 +15,9 @@ import { Typography } from '@tiptap/extension-typography'
 import { Selection } from '@tiptap/extensions'
 import { Markdown } from '@tiptap/markdown'
 import { StarterKit } from '@tiptap/starter-kit'
+import { ImageUploadNode } from '../simple/components/tiptap-node/image-upload-node/image-upload-node-extension.ts'
+import { MAX_FILE_SIZE, MAX_IMAGE_UPLOAD_FILES } from '../simple/lib/tiptap-utils.ts'
+import { ResolvedImage } from './image-source.tsx'
 
 const WHITESPACE = /\s/u
 const ASCII_DIGIT = /[0-9]/u
@@ -172,44 +175,17 @@ export const MarkdownHorizontalRule = TiptapHorizontalRule.extend({
   },
 })
 
-interface WorkspaceImageOptions extends ImageOptions {
-  resolveImage?: (source: string) => string | undefined
-}
-
-/** Image extension that resolves relative workspace asset URLs for display while keeping raw src in Markdown. */
-export const WorkspaceImage = Image.extend<WorkspaceImageOptions>({
-  addOptions() {
-    const parent = this.parent?.()
-    return {
-      inline: false,
-      allowBase64: false,
-      HTMLAttributes: {},
-      resize: false,
-      ...parent,
-      resolveImage: undefined,
-    }
-  },
-  renderHTML({ HTMLAttributes }) {
-    const rawSrc = typeof HTMLAttributes.src === 'string' ? HTMLAttributes.src : ''
-    const resolved = rawSrc !== '' ? this.options.resolveImage?.(rawSrc) : undefined
-    return [
-      'img',
-      mergeAttributes(this.options.HTMLAttributes, HTMLAttributes, {
-        ...(resolved === undefined ? {} : { src: resolved, 'data-raw-src': rawSrc }),
-      }),
-    ]
-  },
-})
-
 export interface MarkdownExtensionOptions {
   readonly placeholder?: string
   readonly resolveImage?: (source: string) => string | undefined
+  readonly uploadImage?: (file: File) => Promise<string>
   readonly onMathClick?: (kind: 'inline' | 'block', node: ProseMirrorNode, pos: number) => void
 }
 
 export function createMarkdownExtensions({
   placeholder = '',
   resolveImage,
+  uploadImage,
   onMathClick,
 }: MarkdownExtensionOptions = {}): Extensions {
   return [
@@ -253,9 +229,17 @@ export function createMarkdownExtensions({
     TaskList,
     TaskItem.configure({ nested: true }),
     Highlight.configure({ multicolor: true }),
-    WorkspaceImage.configure({
-      allowBase64: true,
-      resolveImage,
+    resolveImage === undefined
+      ? Image.configure({ allowBase64: true })
+      : ResolvedImage.configure({
+          allowBase64: true,
+          resolveImage,
+        }),
+    ImageUploadNode.configure({
+      accept: 'image/*',
+      maxSize: MAX_FILE_SIZE,
+      limit: MAX_IMAGE_UPLOAD_FILES,
+      upload: uploadImage,
     }),
     Typography,
     MarkdownSuperscript,

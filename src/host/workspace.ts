@@ -42,6 +42,19 @@ const IMAGE_MIME: Readonly<Record<string, string>> = {
   '.ico': 'image/x-icon',
 }
 
+const MIME_TO_EXT: Readonly<Record<string, string>> = {
+  'image/png': '.png',
+  'image/jpeg': '.jpg',
+  'image/jpg': '.jpg',
+  'image/gif': '.gif',
+  'image/webp': '.webp',
+  'image/svg+xml': '.svg',
+  'image/avif': '.avif',
+  'image/bmp': '.bmp',
+}
+
+const MAX_UPLOAD_IMAGE_BYTES = 8 * 1024 * 1024
+
 export class WorkspaceError extends Error {
   readonly code: string
   readonly status: number
@@ -405,6 +418,54 @@ export class MarkdownWorkspaceManager {
       throw new WorkspaceError('invalid-asset', 'Image is unreadable or too large', 400)
     }
     return { bytes: await readFile(imgReal), mimeType }
+  }
+
+  /** Save an uploaded image into `<dirname(mdFile)>/assets/` inside the workspace and return its relative path. */
+  async saveRelativeImage(
+    workspaceRoot: string,
+    baseMarkdownPath: string,
+    upload: { readonly fileName: string; readonly mimeType: string; readonly bytes: Uint8Array },
+  ): Promise<{ readonly relativeSrc: string; readonly absolutePath: string; readonly bytes: number; readonly mimeType: string }> {
+    if (upload.bytes.byteLength === 0) {
+      throw new WorkspaceError('empty-image', 'Image file is empty', 400)
+    }
+    if (upload.bytes.byteLength > MAX_UPLOAD_IMAGE_BYTES) {
+      throw new WorkspaceError('too-large', `Image exceeds ${MAX_UPLOAD_IMAGE_BYTES / (1024 * 1024)} MB limit`, 413)
+    }
+    const normalizedMime = upload.mimeType.toLowerCase().split(';')[0]?.trim() ?? ''
+    const rawExt = extname(upload.fileName).toLowerCase()
+    const ext = MIME_TO_EXT[normalizedMime] ?? (IMAGE_MIME[rawExt] !== undefined ? rawExt : undefined)
+    if (ext === undefined) {
+      throw new WorkspaceError('unsupported-asset', 'Unsupported image format', 415)
+    }
+    const resolvedMime = IMAGE_MIME[ext] ?? normalizedMime
+
+    const { rootReal, absReal: mdAbs } = await this.resolveExistingFile(workspaceRoot, baseMarkdownPath, true)
+    const assetsDir = join(dirname(mdAbs), 'assets')
+    if (!isWithinRoot(rootReal, assetsDir)) {
+      throw new WorkspaceError('outside-workspace', 'Assets directory escapes the workspace', 403)
+    }
+    await mkdir(assetsDir, { recursive: true })
+    const assetsReal = await realpath(assetsDir)
+    if (!isWithinRoot(rootReal, assetsReal)) {
+      throw new WorkspaceError('outside-workspace', 'Resolved assets directory escapes the workspace', 403)
+    }
+
+    const baseRaw = basename(upload.fileName, extname(upload.fileName))
+      .replace(/[^a-zA-Z0-9._\-\u4e00-\u9fff]+/gu, '-')
+      .replace(/^-+|-+$/gu, '')
+      .slice(0, 48) || 'image'
+    const hash = sha256Hex(upload.bytes).slice(0, 8)
+    const storedName = `${baseRaw}-${hash}${ext}`
+    const targetAbs = join(assetsReal, storedName)
+
+    await writeFile(targetAbs, upload.bytes)
+    return {
+      relativeSrc: `assets/${storedName}`,
+      absolutePath: targetAbs,
+      bytes: upload.bytes.byteLength,
+      mimeType: resolvedMime,
+    }
   }
 
   /**

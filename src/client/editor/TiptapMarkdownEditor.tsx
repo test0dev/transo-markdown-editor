@@ -1,9 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { EditorContent, useEditor } from '@tiptap/react'
+import { EditorContent, EditorContext, useEditor } from '@tiptap/react'
 import { L } from '../i18n.ts'
-import css from '../studio.module.css'
-import './editor.css'
+import '../simple/components/tiptap-node/blockquote-node/blockquote-node.css'
+import '../simple/components/tiptap-node/code-block-node/code-block-node.css'
+import '../simple/components/tiptap-node/horizontal-rule-node/horizontal-rule-node.css'
+import '../simple/components/tiptap-node/list-node/list-node.css'
+import '../simple/components/tiptap-node/image-node/image-node.css'
+import '../simple/components/tiptap-node/heading-node/heading-node.css'
+import '../simple/components/tiptap-node/paragraph-node/paragraph-node.css'
+import '../simple/components/tiptap-node/table-node/table-node.css'
+import '../simple/components/tiptap-node/math-node/math-node.css'
+import '../simple/components/tiptap-templates/simple/simple-editor.css'
+import '../simple/tokens.css'
+import { SimpleToolbar } from '../simple/components/tiptap-templates/simple/simple-toolbar.tsx'
 import { createMarkdownExtensions } from './extensions.ts'
+import { ImageSourceContext } from './image-source.tsx'
 import { SelectionQuotePopover } from './SelectionQuotePopover.tsx'
 
 export interface TiptapMarkdownEditorProps {
@@ -14,6 +25,7 @@ export interface TiptapMarkdownEditorProps {
   readonly showToolbar: boolean
   readonly canQuote: boolean
   readonly resolveImage?: (source: string) => string | undefined
+  readonly onUploadImage?: (file: File) => Promise<string>
   readonly onChange: (markdown: string) => void
   readonly onQuoteToChat: (selectedText: string, instruction: string) => boolean
 }
@@ -31,6 +43,7 @@ export function TiptapMarkdownEditor({
   showToolbar,
   canQuote,
   resolveImage,
+  onUploadImage,
   onChange,
   onQuoteToChat,
 }: TiptapMarkdownEditorProps) {
@@ -40,34 +53,101 @@ export function TiptapMarkdownEditor({
   const lastSerializedRef = useRef<string>(content)
   const onChangeRef = useRef(onChange)
   const resolveImageRef = useRef(resolveImage)
+  const onUploadImageRef = useRef(onUploadImage)
   onChangeRef.current = onChange
   resolveImageRef.current = resolveImage
+  onUploadImageRef.current = onUploadImage
 
   const [mathEdit, setMathEdit] = useState<MathEditState | null>(null)
-  const [, setToolbarTick] = useState(0)
+
+  const uploadImage = useCallback(async (file: File): Promise<string> => {
+    const handler = onUploadImageRef.current
+    if (handler !== undefined) {
+      return await handler(file)
+    }
+    return await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader()
+      reader.addEventListener('error', () => { reject(reader.error ?? new Error('Unable to read image')) })
+      reader.addEventListener('load', () => { resolve(String(reader.result ?? '')) })
+      reader.readAsDataURL(file)
+    })
+  }, [])
 
   const extensions = useMemo(
     () =>
       createMarkdownExtensions({
         placeholder: L('开始编写 Markdown 文档…', 'Start writing Markdown…'),
         resolveImage: source => resolveImageRef.current?.(source),
+        uploadImage,
         onMathClick: (kind, node, pos) => {
           const latex = typeof node.attrs.latex === 'string' ? node.attrs.latex : ''
           setMathEdit({ kind, pos, latex })
         },
       }),
-    [],
+    [uploadImage],
   )
 
   const editor = useEditor(
     {
       immediatelyRender: false,
+      shouldRerenderOnTransaction: false,
       extensions,
       content: initialContentRef.current,
       contentType: 'markdown',
       editorProps: {
         attributes: {
+          autocomplete: 'off',
+          autocorrect: 'off',
+          autocapitalize: 'off',
           'aria-label': L('Markdown 编辑器', 'Markdown Editor'),
+          class: 'simple-editor',
+        },
+        handlePaste: (view, event) => {
+          const items = Array.from(event.clipboardData?.items ?? [])
+          const imageFiles = items
+            .filter(item => item.kind === 'file' && item.type.startsWith('image/'))
+            .map(item => item.getAsFile())
+            .filter((file): file is File => file !== null)
+          if (imageFiles.length === 0) return false
+          event.preventDefault()
+          void (async () => {
+            for (const file of imageFiles) {
+              try {
+                const src = await uploadImage(file)
+                const alt = file.name.replace(/\.[^/.]+$/u, '') || 'image'
+                const imageNode = view.state.schema.nodes.image?.create({ src, alt })
+                if (imageNode !== undefined) {
+                  view.dispatch(view.state.tr.replaceSelectionWith(imageNode).scrollIntoView())
+                }
+              } catch {
+                /* upload errors are surfaced via Studio toast */
+              }
+            }
+          })()
+          return true
+        },
+        handleDrop: (view, event, _slice, moved) => {
+          if (moved) return false
+          const files = Array.from(event.dataTransfer?.files ?? []).filter(file => file.type.startsWith('image/'))
+          if (files.length === 0) return false
+          event.preventDefault()
+          const dropCoords = view.posAtCoords({ left: event.clientX, top: event.clientY })
+          void (async () => {
+            for (const file of files) {
+              try {
+                const src = await uploadImage(file)
+                const alt = file.name.replace(/\.[^/.]+$/u, '') || 'image'
+                const imageNode = view.state.schema.nodes.image?.create({ src, alt })
+                if (imageNode !== undefined) {
+                  const pos = dropCoords?.pos ?? view.state.selection.to
+                  view.dispatch(view.state.tr.insert(pos, imageNode).scrollIntoView())
+                }
+              } catch {
+                /* upload errors are surfaced via Studio toast */
+              }
+            }
+          })()
+          return true
         },
       },
       onCreate: ({ editor: instance }) => {
@@ -77,16 +157,12 @@ export function TiptapMarkdownEditor({
           lastSerializedRef.current = initialContentRef.current
         }
       },
-      onUpdate: ({ editor: instance }) => {
+      onUpdate: ({ editor: instance, transaction }) => {
+        if (!transaction.docChanged) return
         const nextMarkdown = instance.getMarkdown()
+        if (nextMarkdown === lastSerializedRef.current) return
         lastSerializedRef.current = nextMarkdown
         onChangeRef.current(nextMarkdown)
-      },
-      onSelectionUpdate: () => {
-        setToolbarTick(n => n + 1)
-      },
-      onTransaction: () => {
-        setToolbarTick(n => n + 1)
       },
     },
     [extensions],
@@ -94,7 +170,7 @@ export function TiptapMarkdownEditor({
 
   // Apply external content updates smoothly in-place without unmounting or flickering.
   useEffect(() => {
-    if (editor === null) return
+    if (editor === null || editor.isDestroyed) return
     if (lastExternalRevisionRef.current === externalRevision) return
     lastExternalRevisionRef.current = externalRevision
     if (content === lastSerializedRef.current) return
@@ -115,227 +191,91 @@ export function TiptapMarkdownEditor({
       return
     }
     if (mathEdit.kind === 'inline') {
-      editor.chain().setNodeSelection(mathEdit.pos).updateInlineMath({ latex: nextLatex }).focus().run()
+      editor.chain().focus().updateInlineMath({ pos: mathEdit.pos, latex: nextLatex }).run()
     } else {
-      editor.chain().setNodeSelection(mathEdit.pos).updateBlockMath({ latex: nextLatex }).focus().run()
+      editor.chain().focus().updateBlockMath({ pos: mathEdit.pos, latex: nextLatex }).run()
     }
     setMathEdit(null)
   }, [editor, mathEdit])
 
-  const insertInlineMath = useCallback(() => {
-    if (editor === null) return
-    editor.chain().focus().insertInlineMath({ latex: 'E = mc^2' }).run()
-  }, [editor])
-
-  const insertBlockMath = useCallback(() => {
-    if (editor === null) return
-    editor.chain().focus().insertBlockMath({ latex: '\\sum_{i=1}^{n} x_i' }).run()
-  }, [editor])
-
   return (
-    <div ref={containerRef} className={css.editorColumn}>
-      {showToolbar && editor !== null && (
-        <div className={css.toolbar} role="toolbar" aria-label={L('格式工具栏', 'Formatting toolbar')}>
-          <button
-            type="button"
-            className={css.tbBtn}
-            disabled={!editor.can().undo()}
-            onClick={() => { editor.chain().focus().undo().run() }}
-            title={L('撤销', 'Undo')}
-          >
-            ↶
-          </button>
-          <button
-            type="button"
-            className={css.tbBtn}
-            disabled={!editor.can().redo()}
-            onClick={() => { editor.chain().focus().redo().run() }}
-            title={L('重做', 'Redo')}
-          >
-            ↷
-          </button>
+    <div ref={containerRef} className="simple-editor-wrapper">
+      <EditorContext.Provider value={{ editor }}>
+        {showToolbar && <SimpleToolbar onUploadImage={uploadImage} />}
 
-          <span className={css.tbDivider} />
-
-          {([1, 2, 3] as const).map((level) => (
-            <button
-              key={level}
-              type="button"
-              className={`${css.tbBtn} ${editor.isActive('heading', { level }) ? css.tbBtnActive : ''}`}
-              onClick={() => { editor.chain().focus().toggleHeading({ level }).run() }}
-              title={`H${level}`}
-            >
-              H{level}
-            </button>
-          ))}
-
-          <span className={css.tbDivider} />
-
-          <button
-            type="button"
-            className={`${css.tbBtn} ${editor.isActive('bold') ? css.tbBtnActive : ''}`}
-            onClick={() => { editor.chain().focus().toggleBold().run() }}
-            title={L('加粗', 'Bold')}
-          >
-            <strong>B</strong>
-          </button>
-          <button
-            type="button"
-            className={`${css.tbBtn} ${editor.isActive('italic') ? css.tbBtnActive : ''}`}
-            onClick={() => { editor.chain().focus().toggleItalic().run() }}
-            title={L('斜体', 'Italic')}
-          >
-            <em>I</em>
-          </button>
-          <button
-            type="button"
-            className={`${css.tbBtn} ${editor.isActive('strike') ? css.tbBtnActive : ''}`}
-            onClick={() => { editor.chain().focus().toggleStrike().run() }}
-            title={L('删除线', 'Strikethrough')}
-          >
-            <s>S</s>
-          </button>
-          <button
-            type="button"
-            className={`${css.tbBtn} ${editor.isActive('code') ? css.tbBtnActive : ''}`}
-            onClick={() => { editor.chain().focus().toggleCode().run() }}
-            title={L('行内代码', 'Inline Code')}
-          >
-            {'</>'}
-          </button>
-          <button
-            type="button"
-            className={`${css.tbBtn} ${editor.isActive('highlight') ? css.tbBtnActive : ''}`}
-            onClick={() => { editor.chain().focus().toggleHighlight().run() }}
-            title={L('高亮', 'Highlight')}
-          >
-            H
-          </button>
-
-          <span className={css.tbDivider} />
-
-          <button
-            type="button"
-            className={`${css.tbBtn} ${editor.isActive('bulletList') ? css.tbBtnActive : ''}`}
-            onClick={() => { editor.chain().focus().toggleBulletList().run() }}
-            title={L('无序列表', 'Bullet List')}
-          >
-            • {L('列表', 'List')}
-          </button>
-          <button
-            type="button"
-            className={`${css.tbBtn} ${editor.isActive('orderedList') ? css.tbBtnActive : ''}`}
-            onClick={() => { editor.chain().focus().toggleOrderedList().run() }}
-            title={L('有序列表', 'Ordered List')}
-          >
-            1.
-          </button>
-          <button
-            type="button"
-            className={`${css.tbBtn} ${editor.isActive('taskList') ? css.tbBtnActive : ''}`}
-            onClick={() => { editor.chain().focus().toggleTaskList().run() }}
-            title={L('任务列表', 'Task List')}
-          >
-            ☑
-          </button>
-          <button
-            type="button"
-            className={`${css.tbBtn} ${editor.isActive('blockquote') ? css.tbBtnActive : ''}`}
-            onClick={() => { editor.chain().focus().toggleBlockquote().run() }}
-            title={L('引用', 'Blockquote')}
-          >
-            “
-          </button>
-          <button
-            type="button"
-            className={`${css.tbBtn} ${editor.isActive('codeBlock') ? css.tbBtnActive : ''}`}
-            onClick={() => { editor.chain().focus().toggleCodeBlock().run() }}
-            title={L('代码块', 'Code Block')}
-          >
-            {'{ }'}
-          </button>
-
-          <span className={css.tbDivider} />
-
-          <button
-            type="button"
-            className={`${css.tbBtn} ${editor.isActive('table') ? css.tbBtnActive : ''}`}
-            onClick={() => {
-              editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()
+        {mathEdit !== null && (
+          <form
+            className="simple-editor-math-bar"
+            aria-label="LaTeX"
+            onSubmit={(e) => {
+              e.preventDefault()
+              applyMathEdit()
             }}
-            title={L('插入表格', 'Insert Table')}
           >
-            {L('表格', 'Table')}
-          </button>
-          <button
-            type="button"
-            className={css.tbBtn}
-            onClick={insertInlineMath}
-            title={L('插入行内公式', 'Insert Inline Math')}
-          >
-            $x$
-          </button>
-          <button
-            type="button"
-            className={css.tbBtn}
-            onClick={insertBlockMath}
-            title={L('插入块级公式', 'Insert Block Math')}
-          >
-            $$
-          </button>
-          <button
-            type="button"
-            className={css.tbBtn}
-            onClick={() => { editor.chain().focus().setHorizontalRule().run() }}
-            title={L('分割线', 'Horizontal Rule')}
-          >
-            ―
-          </button>
+            {mathEdit.kind === 'block' ? (
+              <textarea
+                className="simple-editor-math-input"
+                aria-label="LaTeX"
+                rows={3}
+                value={mathEdit.latex}
+                autoFocus
+                onChange={e => { setMathEdit({ ...mathEdit, latex: e.target.value }) }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    e.preventDefault()
+                    setMathEdit(null)
+                  } else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+                    e.preventDefault()
+                    applyMathEdit()
+                  }
+                }}
+              />
+            ) : (
+              <input
+                type="text"
+                className="simple-editor-math-input"
+                aria-label="LaTeX"
+                value={mathEdit.latex}
+                autoFocus
+                onChange={e => { setMathEdit({ ...mathEdit, latex: e.target.value }) }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    e.preventDefault()
+                    setMathEdit(null)
+                  }
+                }}
+              />
+            )}
+            <div className="simple-editor-math-actions">
+              <button type="submit" className="simple-editor-math-button">
+                {L('应用', 'Apply')}
+              </button>
+              <button
+                type="button"
+                className="simple-editor-math-button"
+                onClick={() => { setMathEdit(null) }}
+              >
+                {L('取消', 'Cancel')}
+              </button>
+            </div>
+          </form>
+        )}
+
+        <div className="simple-editor-scroll">
+          <ImageSourceContext.Provider value={resolveImage}>
+            <EditorContent editor={editor} role="presentation" className="simple-editor-content" />
+          </ImageSourceContext.Provider>
         </div>
-      )}
 
-      {mathEdit !== null && (
-        <div className={css.mathBar}>
-          <span className={css.mathLabel}>
-            {mathEdit.kind === 'inline' ? 'LaTeX ($…$)' : 'LaTeX ($$…$$)'}
-          </span>
-          <input
-            type="text"
-            className={css.mathInput}
-            value={mathEdit.latex}
-            autoFocus
-            onChange={e => { setMathEdit({ ...mathEdit, latex: e.target.value }) }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault()
-                applyMathEdit()
-              } else if (e.key === 'Escape') {
-                e.preventDefault()
-                setMathEdit(null)
-              }
-            }}
-          />
-          <button type="button" className={css.primaryBtn} onClick={applyMathEdit}>
-            {L('应用', 'Apply')}
-          </button>
-          <button type="button" className={css.iconBtn} onClick={() => { setMathEdit(null) }}>
-            {L('取消', 'Cancel')}
-          </button>
-        </div>
-      )}
-
-      <div className="tme-prose-wrapper">
-        <EditorContent editor={editor} />
-      </div>
-
-      <SelectionQuotePopover
-        editor={editor}
-        containerRef={containerRef}
-        filePath={filePath}
-        markdownSource={content}
-        canQuote={canQuote}
-        onQuoteToChat={onQuoteToChat}
-      />
+        <SelectionQuotePopover
+          editor={editor}
+          containerRef={containerRef}
+          filePath={filePath}
+          markdownSource={content}
+          canQuote={canQuote}
+          onQuoteToChat={onQuoteToChat}
+        />
+      </EditorContext.Provider>
     </div>
   )
 }

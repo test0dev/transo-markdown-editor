@@ -1,4 +1,4 @@
-import { ROUTES, type FileWriteRequest, type MarkdownSseEvent } from '../shared/protocol.ts'
+import { ROUTES, type FileWriteRequest, type ImageUploadRequest, type MarkdownSseEvent } from '../shared/protocol.ts'
 import { MarkdownWorkspaceManager, WorkspaceError } from './workspace.ts'
 
 export interface FetchRegistration {
@@ -192,6 +192,33 @@ export function registerRoutes(connection: HostConnectionLike, deps: RouteDeps):
         'cache-control': 'no-cache',
       },
     })
+  })
+
+  mount(ROUTES.uploadImage, ['POST'], async (request) => {
+    let body: ImageUploadRequest
+    try {
+      body = (await request.json()) as ImageUploadRequest
+    } catch {
+      throw new WorkspaceError('invalid-json', 'Request body must be valid JSON', 400)
+    }
+    if (
+      typeof body.sessionId !== 'string'
+      || typeof body.filePath !== 'string'
+      || typeof body.fileName !== 'string'
+      || typeof body.mimeType !== 'string'
+      || typeof body.dataBase64 !== 'string'
+    ) {
+      throw new WorkspaceError('invalid-body', 'sessionId, filePath, fileName, mimeType, and dataBase64 are required', 400)
+    }
+    const workspaceRoot = await requireWorkspace(body.sessionId.trim())
+    const cleanBase64 = body.dataBase64.replace(/^data:[^;]+;base64,/iu, '').trim()
+    const bytes = Buffer.from(cleanBase64, 'base64')
+    const data = await deps.manager.saveRelativeImage(workspaceRoot, body.filePath, {
+      fileName: body.fileName,
+      mimeType: body.mimeType,
+      bytes,
+    })
+    return json({ ok: true, data })
   })
 
   mount(ROUTES.events, ['GET'], async (request) => {

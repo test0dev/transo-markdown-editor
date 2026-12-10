@@ -1,0 +1,139 @@
+.simple-editor-wrapper {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--bg-page, var(--tt-bg-color));
+  color: var(--text-primary, var(--tt-theme-text));
+}
+
+.simple-editor-wrapper,
+.simple-editor-wrapper *,
+.simple-editor-wrapper ::before,
+.simple-editor-wrapper ::after {
+  box-sizing: border-box;
+}
+
+.simple-editor-toolbar.tiptap-toolbar[data-variant="fixed"] {
+  position: relative;
+  top: 0;
+  z-index: 10;
+  flex-shrink: 0;
+  width: 100%;
+  min-height: var(--tt-toolbar-height, 44px);
+  height: auto;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  padding: 5px 10px;
+  row-gap: 4px;
+  column-gap: 4px;
+  background: var(--bg-surface, var(--tt-toolbar-bg-color));
+  border-bottom: 1px solid var(--border-subtle, var(--tt-toolbar-border-color));
+  overflow-x: visible;
+}
+
+.simple-editor-upload-error {
+  font-size: 11.5px;
+  color: #dc2626;
+  margin-left: 6px;
+  white-space: nowrap;
+}
+
+.simple-editor-scroll {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: var(--tt-scrollbar-color) transparent;
+}
+
+.simple-editor-content {
+  max-width: 780px;
+  width: 100%;
+  margin: 0 auto;
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.simple-editor-content .tiptap.ProseMirror.simple-editor {
+  flex: 1;
+  outline: none;
+  padding: 2rem 2.25rem 25vh;
+  font-size: 14.5px;
+  line-height: 1.72;
+  color: inherit;
+}
+
+.simple-editor-content .tiptap.ProseMirror.simple-editor p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  color: var(--text-muted, #9ca3af);
+  pointer-events: none;
+  height: 0;
+}
+
+.simple-editor-content .tiptap.ProseMirror .markdown-image {
+  display: block;
+  margin: 1rem 0;
+}
+
+.simple-editor-content .tiptap.ProseMirror .markdown-image img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--tt-radius-sm, 6px);
+}
+
+.simple-editor-math-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border-subtle, var(--tt-border-color));
+  background: var(--bg-surface, var(--tt-sidebar-bg-color));
+  flex-shrink: 0;
+}
+
+.simple-editor-math-input {
+  flex: 1 1 240px;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--border-subtle, var(--tt-border-color));
+  border-radius: 6px;
+  background: var(--bg-page, var(--tt-bg-color));
+  color: inherit;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.85rem;
+}
+
+.simple-editor-math-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.simple-editor-math-button {
+  cursor: pointer;
+  padding: 4px 10px;
+  border: 1px solid var(--border-subtle, var(--tt-border-color));
+  border-radius: 6px;
+  background: var(--bg-page, var(--tt-bg-color));
+  color: inherit;
+  font: inherit;
+  font-size: 0.8125rem;
+}
+
+@media screen and (max-width: 520px) {
+  .simple-editor-content .tiptap.ProseMirror.simple-editor {
+    padding: 1.25rem 1.25rem 25vh;
+  }
+}

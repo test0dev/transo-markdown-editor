@@ -71,6 +71,30 @@ describe('MarkdownWorkspaceManager', () => {
     }
   })
 
+  it('saves uploaded images into relative assets/ and serves them back safely', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'tme-img-'))
+    const manager = new MarkdownWorkspaceManager()
+    try {
+      await mkdir(join(root, 'docs'), { recursive: true })
+      await writeFile(join(root, 'docs', 'note.md'), '# Note\n', 'utf8')
+      const pngBytes = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+      const saved = await manager.saveRelativeImage(root, 'docs/note.md', {
+        fileName: 'figure 1.png',
+        mimeType: 'image/png',
+        bytes: pngBytes,
+      })
+      assert.match(saved.relativeSrc, /^assets\/figure-1-[0-9a-f]{8}\.png$/u)
+      assert.equal(saved.mimeType, 'image/png')
+
+      const loaded = await manager.readRelativeImage(root, 'docs/note.md', saved.relativeSrc)
+      assert.equal(loaded.mimeType, 'image/png')
+      assert.deepEqual(Buffer.from(loaded.bytes), Buffer.from(pngBytes))
+    } finally {
+      manager.dispose()
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+
   it('suppresses self-write echoes while forwarding external edits over watch subscription', async () => {
     const root = await mkdtemp(join(tmpdir(), 'tme-watch-'))
     const manager = new MarkdownWorkspaceManager()

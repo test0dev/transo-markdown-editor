@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="180" viewBox="0 0 640 180" fill="none">
+  <rect width="640" height="180" rx="14" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.5"/>
+  <rect x="28" y="34" width="164" height="112" rx="10" fill="#EFF6FF" stroke="#3B82F6" stroke-width="1.5"/>
+  <text x="110" y="76" text-anchor="middle" font-family="system-ui, sans-serif" font-size="14" font-weight="600" fill="#1E3A8A">左侧主会话 Chat</text>
+  <text x="110" y="100" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#475569">原生 Quote 卡片</text>
+  <text x="110" y="120" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#475569">手动确认发送</text>
+
+  <path d="M204 74H272" stroke="#2563EB" stroke-width="2" stroke-linecap="round"/>
+  <path d="M266 68L274 74L266 80" stroke="#2563EB" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="238" y="64" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" fill="#2563EB">SSE 同步</text>
+
+  <path d="M274 106H206" stroke="#0F766E" stroke-width="2" stroke-linecap="round"/>
+  <path d="M212 100L204 106L212 112" stroke="#0F766E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="238" y="124" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" fill="#0F766E">划选引用</text>
+
+  <rect x="286" y="34" width="176" height="112" rx="10" fill="#F0FDF4" stroke="#16A34A" stroke-width="1.5"/>
+  <text x="374" y="76" text-anchor="middle" font-family="system-ui, sans-serif" font-size="14" font-weight="600" fill="#14532D">右侧 Tiptap 编辑器</text>
+  <text x="374" y="100" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#475569">表格 · 公式 · 图片</text>
+  <text x="374" y="120" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#475569">自动落盘零闪动</text>
+
+  <path d="M474 90H512" stroke="#64748B" stroke-width="2" stroke-linecap="round"/>
+  <path d="M506 84L514 90L506 96" stroke="#64748B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <rect x="524" y="48" width="90" height="84" rx="10" fill="#FEFCE8" stroke="#CA8A04" stroke-width="1.5"/>
+  <text x="569" y="84" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" font-weight="600" fill="#713F12">工作区磁盘</text>
+  <text x="569" y="106" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" fill="#854D0E">.md + assets/</text>
+</svg>

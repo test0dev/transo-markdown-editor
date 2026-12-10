@@ -5,6 +5,7 @@ import {
   type FileListData,
   type FileReadData,
   type FileWriteData,
+  type ImageUploadData,
   type MarkdownSseEvent,
 } from '../shared/protocol.ts'
 
@@ -107,6 +108,49 @@ export function buildAssetImageUrl(sessionId: string, baseMarkdownPath: string, 
   if (trimmed === '') return undefined
   if (/^(?:https?:|data:|blob:)/iu.test(trimmed)) return trimmed
   return `${ROUTES.asset}?sessionId=${encodeURIComponent(sessionId)}&file=${encodeURIComponent(baseMarkdownPath)}&src=${encodeURIComponent(trimmed)}`
+}
+
+function fileToBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.addEventListener('error', () => { reject(reader.error ?? new Error('Unable to read image')) })
+    reader.addEventListener('load', () => {
+      const result = String(reader.result ?? '')
+      const comma = result.indexOf(',')
+      resolve(comma === -1 ? result : result.slice(comma + 1))
+    })
+    reader.readAsDataURL(file)
+  })
+}
+
+export async function uploadWorkspaceImage(
+  sessionId: string,
+  filePath: string,
+  file: File,
+  signal?: AbortSignal,
+): Promise<ApiResult<ImageUploadData>> {
+  try {
+    const dataBase64 = await fileToBase64(file)
+    const response = await fetch(ROUTES.uploadImage, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'content-type': 'application/json', accept: 'application/json' },
+      body: JSON.stringify({
+        sessionId,
+        filePath,
+        fileName: file.name || 'image.png',
+        mimeType: file.type || 'image/png',
+        dataBase64,
+      }),
+      signal: signal ?? null,
+    })
+    return await parseEnvelope<ImageUploadData>(response)
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') {
+      return { ok: false, error: { code: 'aborted', message: 'aborted' } }
+    }
+    return { ok: false, error: { code: 'io', message: error instanceof Error ? error.message : String(error) } }
+  }
 }
 
 export async function consumeWorkspaceEvents(

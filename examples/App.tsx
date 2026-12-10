@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { MarkdownStudio } from '../src/client/MarkdownStudio.tsx'
 import type { QuoteSummary, SessionInputActionsLike } from '../src/client/quote.ts'
 
@@ -18,6 +18,11 @@ interface ChatMessage {
 
 export function App() {
   const [theme, setTheme] = useState<'light' | 'dark'>('light')
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', theme === 'dark')
+    return () => { document.documentElement.classList.remove('dark') }
+  }, [theme])
   const [quotes, setQuotes] = useState<DraftQuoteItem[]>([])
   const [draftText, setDraftText] = useState('')
   const [messages, setMessages] = useState<ChatMessage[]>([])

@@ -1,0 +1,50 @@
+.tiptap.ProseMirror {
+  --tt-math-hover-bg: var(--tt-gray-light-a-100);
+  --tt-math-error-color: var(--tt-color-red-dec-1);
+}
+
+:is(.dark, [data-ds-dark-theme]) .tiptap.ProseMirror {
+  --tt-math-hover-bg: var(--tt-gray-dark-a-100);
+  --tt-math-error-color: var(--tt-color-red-inc-2);
+}
+
+/* =====================
+   LATEX MATHEMATICS
+   ===================== */
+.tiptap.ProseMirror .tiptap-mathematics-render {
+  border-radius: var(--tt-radius-xs);
+  transition: background-color var(--tt-transition-duration-short) ease;
+}
+
+.tiptap.ProseMirror .tiptap-mathematics-render--editable {
+  cursor: pointer;
+}
+
+.tiptap.ProseMirror .tiptap-mathematics-render--editable:hover {
+  background-color: var(--tt-math-hover-bg);
+}
+
+.tiptap.ProseMirror [data-type="inline-math"] {
+  display: inline-block;
+  padding: 0 0.15em;
+  vertical-align: baseline;
+}
+
+.tiptap.ProseMirror [data-type="block-math"] {
+  display: block;
+  margin: 1.25rem 0;
+  padding: 0.5rem 0.75rem;
+  overflow-x: auto;
+  text-align: center;
+}
+
+.tiptap.ProseMirror [data-type="block-math"] .katex-display {
+  margin: 0;
+}
+
+.tiptap.ProseMirror .block-math-error,
+.tiptap.ProseMirror .inline-math-error {
+  color: var(--tt-math-error-color);
+  font-family: "JetBrains Mono NL", monospace;
+  font-size: 0.875em;
+}
