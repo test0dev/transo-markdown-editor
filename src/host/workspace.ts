@@ -468,11 +468,11 @@ export class MarkdownWorkspaceManager {
     }
   }
 
-  /** Save an exported sibling file (e.g. `.docx`) next to `baseMarkdownPath` inside the workspace. */
+  /** Save an exported sibling file (`.md` / `.docx` / `.xlsx` / `.pptx` / `.pdf` / `.html`) next to `baseMarkdownPath` inside the workspace. */
   async saveExportedSibling(
     workspaceRoot: string,
     baseMarkdownPath: string,
-    extension: '.docx',
+    extension: '.md' | '.docx' | '.xlsx' | '.pptx' | '.pdf' | '.html',
     bytes: Uint8Array,
   ): Promise<{ readonly path: string; readonly absolutePath: string; readonly bytes: number }> {
     const { rootReal, absReal: mdAbs } = await this.resolveExistingFile(workspaceRoot, baseMarkdownPath, true)
@@ -481,7 +481,8 @@ export class MarkdownWorkspaceManager {
       throw new WorkspaceError('outside-workspace', 'Export directory escapes the workspace', 403)
     }
     const stem = basename(mdAbs, extname(mdAbs)) || 'document'
-    const targetAbs = join(dirReal, `${stem}${extension}`)
+    const candidateAbs = join(dirReal, `${stem}${extension}`)
+    const targetAbs = candidateAbs === mdAbs ? join(dirReal, `${stem}-export${extension}`) : candidateAbs
     await writeFile(targetAbs, bytes)
     return {
       path: toPosix(relative(rootReal, targetAbs)),

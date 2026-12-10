@@ -1,7 +1,18 @@
 import { basename, extname } from 'node:path'
-import { ROUTES, type ExportDocxRequest, type FileWriteRequest, type ImageUploadRequest, type MarkdownSseEvent } from '../shared/protocol.ts'
-import { markdownToDocxBuffer } from './export-docx.ts'
+import {
+  EXPORT_FORMATS,
+  ROUTES,
+  type ExportDocxRequest,
+  type ExportFormat,
+  type ExportRequest,
+  type FileWriteRequest,
+  type ImageUploadRequest,
+  type MarkdownSseEvent,
+} from '../shared/protocol.ts'
+import { buildContentDisposition, exportMarkdown } from './export/index.ts'
 import { MarkdownWorkspaceManager, WorkspaceError } from './workspace.ts'
+
+const VALID_EXPORT_FORMATS = new Set<string>(EXPORT_FORMATS)
 
 export interface FetchRegistration {
   path: string
@@ -223,10 +234,91 @@ export function registerRoutes(connection: HostConnectionLike, deps: RouteDeps):
     return json({ ok: true, data })
   })
 
-  mount(ROUTES.exportDocx, ['POST'], async (request) => {
-    let body: ExportDocxRequest
+  const handleExport = async (
+    sessionId: string,
+    filePath: string,
+    format: ExportFormat,
+    mode: 'download' | 'save',
+    overrideContent?: string,
+  ): Promise<Response> => {
+    const workspaceRoot = await requireWorkspace(sessionId.trim())
+    const sourceMarkdown = typeof overrideContent === 'string'
+      ? overrideContent
+      : (await deps.manager.readMarkdownFile(workspaceRoot, filePath)).content
+    const stem = basename(filePath, extname(filePath)) || 'document'
+    const exported = await exportMarkdown(format, sourceMarkdown, {
+      title: stem,
+      resolveImage: async (src) => {
+        try {
+          return await deps.manager.readRelativeImage(workspaceRoot, filePath, src)
+        } catch {
+          return undefined
+        }
+      },
+    })
+
+    if (mode === 'save') {
+      const saved = await deps.manager.saveExportedSibling(
+        workspaceRoot,
+        filePath,
+        exported.extension as '.md' | '.docx' | '.xlsx' | '.pptx' | '.pdf' | '.html',
+        exported.buffer,
+      )
+      return json({
+        ok: true,
+        data: {
+          format: exported.format,
+          path: saved.path,
+          absolutePath: saved.absolutePath,
+          bytes: saved.bytes,
+          mimeType: exported.mimeType,
+        },
+      })
+    }
+
+    return new Response(new Uint8Array(exported.buffer), {
+      status: 200,
+      headers: {
+        'content-type': exported.mimeType,
+        'content-disposition': buildContentDisposition(stem, exported.extension),
+        'cache-control': 'no-store',
+      },
+    })
+  }
+
+  mount(ROUTES.export, ['POST'], async (request) => {
+    let body: Partial<ExportRequest>
     try {
-      body = (await request.json()) as ExportDocxRequest
+      body = (await request.json()) as Partial<ExportRequest>
+    } catch {
+      throw new WorkspaceError('invalid-json', 'Request body must be valid JSON', 400)
+    }
+    if (
+      typeof body.sessionId !== 'string'
+      || typeof body.filePath !== 'string'
+      || typeof body.format !== 'string'
+      || !VALID_EXPORT_FORMATS.has(body.format)
+      || (body.mode !== 'download' && body.mode !== 'save')
+    ) {
+      throw new WorkspaceError(
+        'invalid-body',
+        `sessionId, filePath, format (${EXPORT_FORMATS.join('|')}), and mode ("download" | "save") are required`,
+        400,
+      )
+    }
+    return await handleExport(
+      body.sessionId,
+      body.filePath,
+      body.format as ExportFormat,
+      body.mode,
+      typeof body.content === 'string' ? body.content : undefined,
+    )
+  })
+
+  mount(ROUTES.exportDocx, ['POST'], async (request) => {
+    let body: Partial<ExportDocxRequest>
+    try {
+      body = (await request.json()) as Partial<ExportDocxRequest>
     } catch {
       throw new WorkspaceError('invalid-json', 'Request body must be valid JSON', 400)
     }
@@ -237,37 +329,13 @@ export function registerRoutes(connection: HostConnectionLike, deps: RouteDeps):
     ) {
       throw new WorkspaceError('invalid-body', 'sessionId, filePath, and mode ("download" | "save") are required', 400)
     }
-    const workspaceRoot = await requireWorkspace(body.sessionId.trim())
-    const sourceMarkdown = typeof body.content === 'string'
-      ? body.content
-      : (await deps.manager.readMarkdownFile(workspaceRoot, body.filePath)).content
-    const stem = basename(body.filePath, extname(body.filePath)) || 'document'
-    const docxBuffer = await markdownToDocxBuffer(sourceMarkdown, {
-      title: stem,
-      resolveImage: async (src) => {
-        try {
-          return await deps.manager.readRelativeImage(workspaceRoot, body.filePath, src)
-        } catch {
-          return undefined
-        }
-      },
-    })
-
-    if (body.mode === 'save') {
-      const saved = await deps.manager.saveExportedSibling(workspaceRoot, body.filePath, '.docx', docxBuffer)
-      return json({ ok: true, data: saved })
-    }
-
-    const utf8Name = `${stem}.docx`
-    const asciiFallback = `${stem.replace(/[^\x20-\x7E]/gu, '_').replace(/["\\]/gu, '_') || 'document'}.docx`
-    return new Response(new Uint8Array(docxBuffer), {
-      status: 200,
-      headers: {
-        'content-type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-        'content-disposition': `attachment; filename="${asciiFallback}"; filename*=UTF-8''${encodeURIComponent(utf8Name)}`,
-        'cache-control': 'no-store',
-      },
-    })
+    return await handleExport(
+      body.sessionId,
+      body.filePath,
+      'docx',
+      body.mode,
+      typeof body.content === 'string' ? body.content : undefined,
+    )
   })
 
   mount(ROUTES.events, ['GET'], async (request) => {

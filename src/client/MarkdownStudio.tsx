@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { MarkdownFileEntry } from '../shared/protocol.ts'
+import type { ExportFormat, MarkdownFileEntry } from '../shared/protocol.ts'
 import {
   buildAssetImageUrl,
   consumeWorkspaceEvents,
-  exportMarkdownDocxDownload,
-  exportMarkdownDocxToWorkspace,
+  exportMarkdownDownload,
+  exportMarkdownToWorkspace,
   listWorkspaceMarkdownFiles,
   readWorkspaceMarkdownFile,
   uploadWorkspaceImage,
@@ -37,6 +37,81 @@ export interface MarkdownStudioProps {
 
 type SaveState = 'saved' | 'dirty' | 'saving' | 'synced' | 'error'
 type ViewMode = 'rich' | 'raw'
+type ExportDeliveryMode = 'download' | 'save'
+
+interface ExportMenuOption {
+  readonly format: ExportFormat
+  readonly badge: string
+  readonly badgeClass: string
+  readonly labelZh: string
+  readonly labelEn: string
+  readonly ext: string
+  readonly descZh: string
+  readonly descEn: string
+}
+
+const EXPORT_OPTIONS: readonly ExportMenuOption[] = [
+  {
+    format: 'md',
+    badge: 'MD',
+    badgeClass: 'badgeMd',
+    labelZh: 'Markdown',
+    labelEn: 'Markdown',
+    ext: '.md',
+    descZh: '原始文档',
+    descEn: 'Raw Markdown source',
+  },
+  {
+    format: 'docx',
+    badge: 'DOC',
+    badgeClass: 'badgeDocx',
+    labelZh: 'Microsoft Word',
+    labelEn: 'Microsoft Word',
+    ext: '.docx',
+    descZh: '富文本文档',
+    descEn: 'Rich Word document',
+  },
+  {
+    format: 'xlsx',
+    badge: 'XLS',
+    badgeClass: 'badgeXlsx',
+    labelZh: 'Microsoft Excel',
+    labelEn: 'Microsoft Excel',
+    ext: '.xlsx',
+    descZh: '表格、结构化数据',
+    descEn: 'Tables & structured workbook',
+  },
+  {
+    format: 'pptx',
+    badge: 'PPT',
+    badgeClass: 'badgePptx',
+    labelZh: 'Microsoft PowerPoint',
+    labelEn: 'Microsoft PowerPoint',
+    ext: '.pptx',
+    descZh: '演示文稿',
+    descEn: 'Slide presentation',
+  },
+  {
+    format: 'pdf',
+    badge: 'PDF',
+    badgeClass: 'badgePdf',
+    labelZh: 'PDF',
+    labelEn: 'PDF',
+    ext: '.pdf',
+    descZh: '阅读、打印、归档',
+    descEn: 'Reading, print & archive',
+  },
+  {
+    format: 'html',
+    badge: 'HTML',
+    badgeClass: 'badgeHtml',
+    labelZh: 'HTML',
+    labelEn: 'HTML',
+    ext: '.html',
+    descZh: '网页、富文本',
+    descEn: 'Standalone web page',
+  },
+]
 
 const AUTO_SAVE_DELAY_MS = 500
 
@@ -103,7 +178,8 @@ export function MarkdownStudio({ sessionId, inputActions, useTabInfo }: Markdown
   const [externalConflict, setExternalConflict] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
   const [exportMenuOpen, setExportMenuOpen] = useState(false)
-  const [exporting, setExporting] = useState(false)
+  const [exportDelivery, setExportDelivery] = useState<ExportDeliveryMode>('download')
+  const [exportingFormat, setExportingFormat] = useState<ExportFormat | null>(null)
 
   const activePathRef = useRef<string | null>(null)
   const contentRef = useRef('')
@@ -413,16 +489,16 @@ export function MarkdownStudio({ sessionId, inputActions, useTabInfo }: Markdown
     [effectiveSessionId, showToast],
   )
 
-  const handleExportDocx = useCallback(
-    async (mode: 'download' | 'save') => {
+  const handleExport = useCallback(
+    async (format: ExportFormat, mode: ExportDeliveryMode) => {
       const current = activePathRef.current
-      if (current === null || exporting) return
+      if (current === null || exportingFormat !== null) return
       setExportMenuOpen(false)
-      setExporting(true)
+      setExportingFormat(format)
       setErrorMessage(null)
       try {
         if (mode === 'download') {
-          const res = await exportMarkdownDocxDownload(effectiveSessionId, current, contentRef.current)
+          const res = await exportMarkdownDownload(effectiveSessionId, current, contentRef.current, format)
           if (!res.ok) {
             setErrorMessage(res.error.message)
             showToast(res.error.message)
@@ -430,19 +506,19 @@ export function MarkdownStudio({ sessionId, inputActions, useTabInfo }: Markdown
           }
           showToast(L(`已导出并下载 ${res.data.fileName}`, `Downloaded ${res.data.fileName}`))
         } else {
-          const res = await exportMarkdownDocxToWorkspace(effectiveSessionId, current, contentRef.current)
+          const res = await exportMarkdownToWorkspace(effectiveSessionId, current, contentRef.current, format)
           if (!res.ok) {
             setErrorMessage(res.error.message)
             showToast(res.error.message)
             return
           }
-          showToast(L(`已保存 Word 到 ${res.data.path}`, `Saved Word to ${res.data.path}`))
+          showToast(L(`已保存到工作区 ${res.data.path}`, `Saved to workspace: ${res.data.path}`))
         }
       } finally {
-        setExporting(false)
+        setExportingFormat(null)
       }
     },
-    [effectiveSessionId, exporting, showToast],
+    [effectiveSessionId, exportingFormat, showToast],
   )
 
   const rawLineCount = useMemo(() => {
@@ -529,35 +605,60 @@ export function MarkdownStudio({ sessionId, inputActions, useTabInfo }: Markdown
               <button
                 type="button"
                 className={`${css.iconBtn} ${exportMenuOpen ? css.iconBtnActive : ''}`}
-                disabled={exporting}
+                disabled={exportingFormat !== null}
                 aria-haspopup="menu"
                 aria-expanded={exportMenuOpen}
                 onClick={() => { setExportMenuOpen(v => !v) }}
-                title={L('导出为 Office 文档', 'Export to Office document')}
+                title={L('导出文档 (Markdown / Word / Excel / PPT / PDF / HTML)', 'Export document (MD / DOCX / XLSX / PPTX / PDF / HTML)')}
               >
                 <ExportIcon />
-                <span>{exporting ? L('导出中…', 'Exporting…') : L('导出', 'Export')}</span>
+                <span>
+                  {exportingFormat !== null
+                    ? L(`导出 .${exportingFormat}…`, `Exporting .${exportingFormat}…`)
+                    : L('导出', 'Export')}
+                </span>
               </button>
               {exportMenuOpen && (
                 <div className={css.exportMenu} role="menu" aria-label={L('导出选项', 'Export options')}>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className={css.exportMenuItem}
-                    onClick={() => { void handleExportDocx('download') }}
-                  >
-                    <span className={css.exportItemTitle}>{L('下载 Word (.docx)', 'Download Word (.docx)')}</span>
-                    <span className={css.exportItemDesc}>{L('直接导出并下载到本地', 'Export and download locally')}</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className={css.exportMenuItem}
-                    onClick={() => { void handleExportDocx('save') }}
-                  >
-                    <span className={css.exportItemTitle}>{L('保存 Word 到工作区', 'Save Word to Workspace')}</span>
-                    <span className={css.exportItemDesc}>{L('生成同名 .docx 到当前目录', 'Save sibling .docx next to this file')}</span>
-                  </button>
+                  <div className={css.exportModeSwitch} role="group" aria-label={L('导出方式', 'Export destination')}>
+                    <button
+                      type="button"
+                      className={`${css.exportModeBtn} ${exportDelivery === 'download' ? css.exportModeBtnActive : ''}`}
+                      aria-pressed={exportDelivery === 'download'}
+                      onClick={() => { setExportDelivery('download') }}
+                    >
+                      {L('下载到本地', 'Download')}
+                    </button>
+                    <button
+                      type="button"
+                      className={`${css.exportModeBtn} ${exportDelivery === 'save' ? css.exportModeBtnActive : ''}`}
+                      aria-pressed={exportDelivery === 'save'}
+                      onClick={() => { setExportDelivery('save') }}
+                    >
+                      {L('保存到工作区', 'Save to Workspace')}
+                    </button>
+                  </div>
+                  <div className={css.exportMenuList}>
+                    {EXPORT_OPTIONS.map((opt) => (
+                      <button
+                        key={opt.format}
+                        type="button"
+                        role="menuitem"
+                        data-export-format={opt.format}
+                        className={css.exportMenuItem}
+                        onClick={() => { void handleExport(opt.format, exportDelivery) }}
+                      >
+                        <span className={`${css.exportBadge} ${css[opt.badgeClass] ?? ''}`}>{opt.badge}</span>
+                        <span className={css.exportItemBody}>
+                          <span className={css.exportItemRow}>
+                            <span className={css.exportItemTitle}>{L(opt.labelZh, opt.labelEn)}</span>
+                            <span className={css.exportItemExt}>{opt.ext}</span>
+                          </span>
+                          <span className={css.exportItemDesc}>{L(opt.descZh, opt.descEn)}</span>
+                        </span>
+                      </button>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>
