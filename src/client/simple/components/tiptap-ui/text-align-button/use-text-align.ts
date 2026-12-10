@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react"
 import type { ChainedCommands } from "@tiptap/react"
 import { type Editor } from "@tiptap/react"
+import { L } from "../../../../i18n.ts"
 
 // --- Hooks ---
 import { useTiptapEditor } from "../../../hooks/use-tiptap-editor"
@@ -215,7 +216,14 @@ export function useTextAlign(config: UseTextAlignConfig) {
     isActive,
     handleTextAlign,
     canAlign,
-    label: textAlignLabels[align],
+    label:
+      align === "left"
+        ? L("左对齐", "Align left")
+        : align === "center"
+          ? L("居中对齐", "Align center")
+          : align === "right"
+            ? L("右对齐", "Align right")
+            : L("两端对齐", "Align justify"),
     shortcutKeys: TEXT_ALIGN_SHORTCUT_KEYS[align],
     Icon: textAlignIcons[align],
   }

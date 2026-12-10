@@ -1,4 +1,5 @@
 import { forwardRef, useCallback, useState } from "react"
+import { L } from "../../../../i18n.ts"
 
 // --- Icons ---
 import { ChevronDownIcon } from "../../tiptap-icons/chevron-down-icon"
@@ -88,9 +89,9 @@ export const HeadingDropdownMenu = forwardRef<
             tabIndex={-1}
             disabled={!canToggle}
             data-disabled={!canToggle}
-            aria-label="Format text as heading"
+            aria-label={L("标题", "Heading")}
             aria-pressed={isActive}
-            tooltip="Heading"
+            tooltip={L("标题", "Heading")}
             {...buttonProps}
             ref={ref}
           >
@@ -108,7 +109,7 @@ export const HeadingDropdownMenu = forwardRef<
                     <HeadingButton
                       editor={editor}
                       level={level}
-                      text={`Heading ${level}`}
+                      text={L(`标题 ${level}`, `Heading ${level}`)}
                       showTooltip={false}
                     />
                   </DropdownMenuItem>

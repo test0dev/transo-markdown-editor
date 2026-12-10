@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react"
 import type { Editor } from "@tiptap/react"
+import { L } from "../../../../i18n.ts"
 
 // --- Hooks ---
 import { useTiptapEditor } from "../../../hooks/use-tiptap-editor"
@@ -269,7 +270,7 @@ export function useLinkPopover(config?: UseLinkPopoverConfig) {
     isVisible,
     canSet,
     isActive,
-    label: "Link",
+    label: L("链接", "Link"),
     Icon: LinkIcon,
     ...linkHandler,
   }

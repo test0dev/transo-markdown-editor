@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react"
 import { type Editor } from "@tiptap/react"
 import { NodeSelection, TextSelection } from "@tiptap/pm/state"
+import { L } from "../../../../i18n.ts"
 
 // --- Hooks ---
 import { useTiptapEditor } from "../../../hooks/use-tiptap-editor"
@@ -301,7 +302,12 @@ export function useList(config: UseListConfig) {
     isActive,
     handleToggle,
     canToggle,
-    label: listLabels[type],
+    label:
+      type === "bulletList"
+        ? L("无序列表", "Bullet List")
+        : type === "orderedList"
+          ? L("有序列表", "Ordered List")
+          : L("任务列表", "Task List"),
     shortcutKeys: LIST_SHORTCUT_KEYS[type],
     Icon: listIcons[type],
   }

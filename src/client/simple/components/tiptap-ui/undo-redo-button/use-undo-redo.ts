@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react"
 import { type Editor } from "@tiptap/react"
+import { L } from "../../../../i18n.ts"
 
 // --- Hooks ---
 import { useTiptapEditor } from "../../../hooks/use-tiptap-editor"
@@ -175,7 +176,7 @@ export function useUndoRedo(config: UseUndoRedoConfig) {
     isVisible,
     handleAction,
     canExecute,
-    label: historyActionLabels[action],
+    label: action === "undo" ? L("撤销", "Undo") : L("重做", "Redo"),
     shortcutKeys: UNDO_REDO_SHORTCUT_KEYS[action],
     Icon: historyIcons[action],
   }

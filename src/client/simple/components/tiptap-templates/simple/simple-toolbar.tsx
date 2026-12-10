@@ -58,13 +58,6 @@ export function SimpleToolbar({ onUploadImage }: SimpleToolbarProps) {
       <ToolbarSeparator />
 
       <ToolbarGroup>
-        <MarkButton type="superscript" />
-        <MarkButton type="subscript" />
-      </ToolbarGroup>
-
-      <ToolbarSeparator />
-
-      <ToolbarGroup>
         <TextAlignButton align="left" />
         <TextAlignButton align="center" />
         <TextAlignButton align="right" />
@@ -74,7 +67,7 @@ export function SimpleToolbar({ onUploadImage }: SimpleToolbarProps) {
       <ToolbarSeparator />
 
       <ToolbarGroup>
-        <ImageUploadButton text={L("图片", "Add")} onUploadImage={onUploadImage} />
+        <ImageUploadButton onUploadImage={onUploadImage} />
       </ToolbarGroup>
     </Toolbar>
   )

@@ -1,5 +1,6 @@
 import { forwardRef, useMemo, useRef, useState } from "react"
 import { type Editor } from "@tiptap/react"
+import { L } from "../../../../i18n.ts"
 
 // --- Hooks ---
 import { useMenuNavigation } from "../../../hooks/use-menu-navigation"
@@ -72,8 +73,8 @@ export const ColorHighlightPopoverButton = forwardRef<
     data-appearance="default"
     role="button"
     tabIndex={-1}
-    aria-label="Highlight text"
-    tooltip="Highlight"
+    aria-label={L("高亮", "Highlight")}
+    tooltip={L("高亮", "Highlight")}
     ref={ref}
     {...props}
   >
@@ -127,24 +128,38 @@ export function ColorHighlightPopoverContent({
       <CardBody style={isMobile ? { padding: 0 } : {}}>
         <CardItemGroup orientation="horizontal">
           <ButtonGroup orientation="horizontal">
-            {colors.map((color, index) => (
-              <ColorHighlightButton
-                key={color.value}
-                editor={editor}
-                highlightColor={color.value}
-                tooltip={color.label}
-                aria-label={`${color.label} highlight color`}
-                tabIndex={index === selectedIndex ? 0 : -1}
-                data-highlighted={selectedIndex === index}
-              />
-            ))}
+            {colors.map((color, index) => {
+              const colorLabel =
+                color.value.includes("green")
+                  ? L("绿色高亮", "Green highlight")
+                  : color.value.includes("blue")
+                    ? L("蓝色高亮", "Blue highlight")
+                    : color.value.includes("red")
+                      ? L("红色高亮", "Red highlight")
+                      : color.value.includes("purple")
+                        ? L("紫色高亮", "Purple highlight")
+                        : color.value.includes("yellow")
+                          ? L("黄色高亮", "Yellow highlight")
+                          : color.label
+              return (
+                <ColorHighlightButton
+                  key={color.value}
+                  editor={editor}
+                  highlightColor={color.value}
+                  tooltip={colorLabel}
+                  aria-label={colorLabel}
+                  tabIndex={index === selectedIndex ? 0 : -1}
+                  data-highlighted={selectedIndex === index}
+                />
+              )
+            })}
           </ButtonGroup>
           <Separator />
           <ButtonGroup orientation="horizontal">
             <Button
               onClick={handleRemoveHighlight}
-              aria-label="Remove highlight"
-              tooltip="Remove highlight"
+              aria-label={L("清除高亮", "Remove highlight")}
+              tooltip={L("清除高亮", "Remove highlight")}
               tabIndex={selectedIndex === colors.length ? 0 : -1}
               type="button"
               role="menuitem"
@@ -192,14 +207,14 @@ export function ColorHighlightPopover({
           data-active-state={isActive ? "on" : "off"}
           data-disabled={!canColorHighlight}
           aria-pressed={isActive}
-          aria-label={label}
-          tooltip={label}
+          aria-label={L("高亮", "Highlight")}
+          tooltip={L("高亮", "Highlight")}
           {...props}
         >
           <Icon className="tiptap-button-icon" />
         </ColorHighlightPopoverButton>
       </PopoverTrigger>
-      <PopoverContent aria-label="Highlight colors">
+      <PopoverContent aria-label={L("高亮颜色", "Highlight colors")}>
         <ColorHighlightPopoverContent editor={editor} colors={colors} />
       </PopoverContent>
     </Popover>

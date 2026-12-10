@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react"
 import type { Editor } from "@tiptap/react"
+import { L } from "../../../../i18n.ts"
 
 // --- Hooks ---
 import { useTiptapEditor } from "../../../hooks/use-tiptap-editor"
@@ -205,7 +206,20 @@ export function useMark(config: UseMarkConfig) {
     isActive,
     handleMark,
     canToggle,
-    label: getFormattedMarkName(type),
+    label:
+      type === "bold"
+        ? L("加粗", "Bold")
+        : type === "italic"
+          ? L("斜体", "Italic")
+          : type === "strike"
+            ? L("删除线", "Strike")
+            : type === "code"
+              ? L("行内代码", "Code")
+              : type === "underline"
+                ? L("下划线", "Underline")
+                : type === "superscript"
+                  ? L("上标", "Superscript")
+                  : L("下标", "Subscript"),
     shortcutKeys: MARK_SHORTCUT_KEYS[type],
     Icon: markIcons[type],
   }

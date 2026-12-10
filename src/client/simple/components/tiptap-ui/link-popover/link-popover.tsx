@@ -3,6 +3,7 @@
 import { forwardRef, useCallback, useEffect, useState } from "react"
 import type { Dispatch, FC, KeyboardEvent, MouseEvent, SetStateAction } from "react"
 import type { Editor } from "@tiptap/react"
+import { L } from "../../../../i18n.ts"
 
 // --- Hooks ---
 import { useIsMobile } from "../../../hooks/use-mobile"
@@ -87,8 +88,8 @@ export const LinkButton = forwardRef<HTMLButtonElement, ButtonProps>(
         data-style="ghost"
         role="button"
         tabIndex={-1}
-        aria-label="Link"
-        tooltip="Link"
+        aria-label={L("链接", "Link")}
+        tooltip={L("链接", "Link")}
         ref={ref}
         {...props}
       >
@@ -135,7 +136,7 @@ const LinkMain: FC<LinkMainProps> = ({
           <InputGroup>
             <Input
               type="url"
-              placeholder="Paste a link..."
+              placeholder={L("粘贴链接…", "Paste a link...")}
               value={url}
               onChange={(e) => setUrl(e.target.value)}
               onKeyDown={handleKeyDown}
@@ -150,7 +151,7 @@ const LinkMain: FC<LinkMainProps> = ({
             <Button
               type="button"
               onClick={setLink}
-              title="Apply link"
+              title={L("应用链接", "Apply link")}
               disabled={!url && !isActive}
               data-style="ghost"
             >
@@ -164,7 +165,7 @@ const LinkMain: FC<LinkMainProps> = ({
             <Button
               type="button"
               onClick={openLink}
-              title="Open in new window"
+              title={L("新窗口打开", "Open in new window")}
               disabled={!url && !isActive}
               data-style="ghost"
             >
@@ -174,7 +175,7 @@ const LinkMain: FC<LinkMainProps> = ({
             <Button
               type="button"
               onClick={removeLink}
-              title="Remove link"
+              title={L("移除链接", "Remove link")}
               disabled={!url && !isActive}
               data-style="ghost"
             >

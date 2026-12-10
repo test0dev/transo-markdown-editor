@@ -1,4 +1,5 @@
 import { forwardRef, useCallback } from "react"
+import { L } from "../../../../i18n.ts"
 import type { MouseEvent } from "react"
 
 // --- Hooks ---
@@ -100,9 +101,9 @@ export const CodeBlockButton = forwardRef<
         disabled={!canToggle}
         data-disabled={!canToggle}
         tabIndex={-1}
-        aria-label={label}
+        aria-label={L("代码块", "Code Block")}
         aria-pressed={isActive}
-        tooltip="Code Block"
+        tooltip={L("代码块", "Code Block")}
         onClick={handleClick}
         {...buttonProps}
         ref={ref}

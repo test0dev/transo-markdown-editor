@@ -72,6 +72,69 @@
   color: var(--text-primary, inherit);
 }
 
+/* Rich / Raw Icon-only Tab Switcher */
+.modeTabs {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  gap: 2px;
+  height: 28px;
+  border-radius: 7px;
+  border: 1px solid var(--border-subtle, rgba(128, 128, 128, 0.22));
+  background: var(--bg-subtle, rgba(128, 128, 128, 0.08));
+}
+
+.modeTab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-muted, #71717a);
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease, box-shadow 120ms ease;
+}
+
+.modeTab:hover {
+  color: var(--text-primary, inherit);
+}
+
+.modeTabActive {
+  background: var(--bg-page, #ffffff);
+  color: var(--text-primary, inherit);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+/* Raw Markdown Source View */
+.rawColumn {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-page, var(--bg-surface, #ffffff));
+}
+
+.rawEditor {
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  padding: 20px 24px 80px;
+  border: none;
+  outline: none;
+  resize: none;
+  background: transparent;
+  color: var(--text-primary, #18181b);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  font-size: 13.5px;
+  line-height: 1.68;
+  tab-size: 2;
+}
+
 .filePathPill {
   display: flex;
   align-items: center;

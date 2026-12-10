@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react"
 import { type Editor } from "@tiptap/react"
+import { L } from "../../../../i18n.ts"
 
 // --- Hooks ---
 import { useTiptapEditor } from "../../../hooks/use-tiptap-editor"
@@ -89,8 +90,8 @@ export function ListDropdownMenu({
           tabIndex={-1}
           disabled={!canToggle}
           data-disabled={!canToggle}
-          aria-label="List options"
-          tooltip="List"
+          aria-label={L("列表", "List")}
+          tooltip={L("列表", "List")}
           {...props}
         >
           <Icon className="tiptap-button-icon" />
@@ -107,7 +108,13 @@ export function ListDropdownMenu({
                   <ListButton
                     editor={editor}
                     type={option.type}
-                    text={option.label}
+                    text={
+                      option.type === "bulletList"
+                        ? L("无序列表", "Bullet List")
+                        : option.type === "orderedList"
+                          ? L("有序列表", "Ordered List")
+                          : L("任务列表", "Task List")
+                    }
                     showTooltip={false}
                   />
                 </DropdownMenuItem>

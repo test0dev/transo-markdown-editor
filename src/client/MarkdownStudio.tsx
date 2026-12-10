@@ -24,8 +24,29 @@ export interface MarkdownStudioProps {
 }
 
 type SaveState = 'saved' | 'dirty' | 'saving' | 'synced' | 'error'
+type ViewMode = 'rich' | 'raw'
 
 const AUTO_SAVE_DELAY_MS = 500
+
+function RichViewIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+      <path d="M14 2v6h6" />
+      <path d="M8 13h8" />
+      <path d="M8 17h5" />
+    </svg>
+  )
+}
+
+function RawViewIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <polyline points="16 18 22 12 16 6" />
+      <polyline points="8 6 2 12 8 18" />
+    </svg>
+  )
+}
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
@@ -39,7 +60,7 @@ export function MarkdownStudio({ sessionId, inputActions }: MarkdownStudioProps)
   const [filesError, setFilesError] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [drawerOpen, setDrawerOpen] = useState(true)
-  const [toolbarOpen, setToolbarOpen] = useState(true)
+  const [viewMode, setViewMode] = useState<ViewMode>('rich')
 
   const [creatingFile, setCreatingFile] = useState(false)
   const [newFileName, setNewFileName] = useState('')
@@ -404,14 +425,37 @@ export function MarkdownStudio({ sessionId, inputActions }: MarkdownStudioProps)
             </button>
           )}
 
-          <button
-            type="button"
-            className={`${css.iconBtn} ${toolbarOpen ? css.iconBtnActive : ''}`}
-            onClick={() => { setToolbarOpen(v => !v) }}
-            title={L('切换格式工具栏', 'Toggle toolbar')}
-          >
-            Aa
-          </button>
+          {activePath !== null && (
+            <div className={css.modeTabs} role="tablist" aria-label={L('切换视图', 'Switch view')}>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={viewMode === 'rich'}
+                className={`${css.modeTab} ${viewMode === 'rich' ? css.modeTabActive : ''}`}
+                onClick={() => {
+                  if (viewMode !== 'rich') {
+                    setExternalRevision(rev => rev + 1)
+                    setViewMode('rich')
+                  }
+                }}
+                title={L('富文本 Markdown', 'Rich Markdown')}
+                aria-label={L('富文本 Markdown', 'Rich Markdown')}
+              >
+                <RichViewIcon />
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={viewMode === 'raw'}
+                className={`${css.modeTab} ${viewMode === 'raw' ? css.modeTabActive : ''}`}
+                onClick={() => { setViewMode('raw') }}
+                title={L('Raw 源码', 'Raw Markdown')}
+                aria-label={L('Raw 源码', 'Raw Markdown')}
+              >
+                <RawViewIcon />
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
@@ -563,13 +607,24 @@ export function MarkdownStudio({ sessionId, inputActions }: MarkdownStudioProps)
           <div className={css.emptyState}>
             <div className={css.emptyDesc}>{L('正在加载文档…', 'Loading document…')}</div>
           </div>
+        ) : viewMode === 'raw' ? (
+          <div className={css.rawColumn}>
+            <textarea
+              className={css.rawEditor}
+              aria-label={L('Raw Markdown 源码编辑', 'Raw Markdown source editor')}
+              spellCheck={false}
+              value={content}
+              onChange={(e) => { handleEditorChange(e.target.value) }}
+              placeholder={L('在此编写原始 Markdown 源码…', 'Write raw Markdown source…')}
+            />
+          </div>
         ) : (
           <TiptapMarkdownEditor
             key={`${sessionId}:${activePath}`}
             filePath={activePath}
             content={content}
             externalRevision={externalRevision}
-            showToolbar={toolbarOpen}
+            showToolbar
             canQuote={inputActions !== undefined}
             resolveImage={resolveImage}
             onUploadImage={handleUploadImage}

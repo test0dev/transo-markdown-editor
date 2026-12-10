@@ -1,4 +1,5 @@
 import { forwardRef, useCallback } from "react"
+import { L } from "../../../../i18n.ts"
 import type { MouseEvent } from "react"
 
 // --- Tiptap UI ---
@@ -100,9 +101,9 @@ export const BlockquoteButton = forwardRef<
         tabIndex={-1}
         disabled={!canToggle}
         data-disabled={!canToggle}
-        aria-label={label}
+        aria-label={L("引用", "Blockquote")}
         aria-pressed={isActive}
-        tooltip="Blockquote"
+        tooltip={L("引用", "Blockquote")}
         onClick={handleClick}
         {...buttonProps}
         ref={ref}
