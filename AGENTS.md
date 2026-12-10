@@ -36,8 +36,8 @@ Every Transo plugin repository derived from this template **must** enforce the f
 3. **Mandatory Version Bump on Every Release/Code Update**:
    - Initial release version must start at `0.1.0`.
    - Every update containing code, build artifacts, config, locale, or skill changes **must** bump `version` in `package.json`:
-     - Default increment: **`+0.0.1`** (patch, e.g. `0.1.0` -> `0.1.1`).
-     - Or explicitly set a higher stable SemVer version (`X.Y.Z`, e.g. `0.2.0`, `1.0.0`) when the change warrants a minor or major bump.
+     - Default increment: strictly **`+0.0.1`** (patch, e.g. `0.2.1` -> `0.2.2`).
+     - Only bump minor (`+0.1.0`) or major (`+1.0.0`) when the user explicitly requests a minor/major version bump.
    - Prerelease suffixes (`-alpha`, `-beta`, `-rc`) are forbidden in published versions.
    - Reusing or downgrading an existing version is strictly forbidden.
 4. **Build Before Committing & Commit `lib/` Together**:
