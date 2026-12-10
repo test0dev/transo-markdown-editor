@@ -83,6 +83,7 @@ export function MarkdownStudio({ sessionId, inputActions }: MarkdownStudioProps)
   const savingRef = useRef(false)
   const pendingFlushRef = useRef(false)
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const rawGutterRef = useRef<HTMLDivElement | null>(null)
 
   activePathRef.current = activePath
   contentRef.current = content
@@ -355,6 +356,15 @@ export function MarkdownStudio({ sessionId, inputActions }: MarkdownStudioProps)
     [sessionId, showToast],
   )
 
+  const rawLineCount = useMemo(() => {
+    if (content === '') return 1
+    let count = 1
+    for (let i = 0; i < content.length; i += 1) {
+      if (content.charCodeAt(i) === 10) count += 1
+    }
+    return count
+  }, [content])
+
   const filteredFiles = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
     if (q === '') return files
@@ -609,11 +619,24 @@ export function MarkdownStudio({ sessionId, inputActions }: MarkdownStudioProps)
           </div>
         ) : viewMode === 'raw' ? (
           <div className={css.rawColumn}>
+            <div ref={rawGutterRef} className={css.rawGutter} aria-hidden="true">
+              {Array.from({ length: rawLineCount }, (_, idx) => (
+                <div key={idx} className={css.rawLineNumber}>
+                  {idx + 1}
+                </div>
+              ))}
+            </div>
             <textarea
               className={css.rawEditor}
               aria-label={L('Raw Markdown 源码编辑', 'Raw Markdown source editor')}
               spellCheck={false}
+              wrap="off"
               value={content}
+              onScroll={(e) => {
+                if (rawGutterRef.current !== null) {
+                  rawGutterRef.current.scrollTop = e.currentTarget.scrollTop
+                }
+              }}
               onChange={(e) => { handleEditorChange(e.target.value) }}
               placeholder={L('在此编写原始 Markdown 源码…', 'Write raw Markdown source…')}
             />
