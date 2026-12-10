@@ -8,6 +8,7 @@ export const ROUTES = {
   write: '/api/transo-markdown-editor/write',
   asset: '/api/transo-markdown-editor/asset',
   uploadImage: '/api/transo-markdown-editor/upload-image',
+  exportDocx: '/api/transo-markdown-editor/export-docx',
   events: '/api/transo-markdown-editor/events',
 } as const
 
@@ -64,6 +65,19 @@ export interface ImageUploadData {
   readonly absolutePath: string
   readonly bytes: number
   readonly mimeType: string
+}
+
+export interface ExportDocxRequest {
+  readonly sessionId: string
+  readonly filePath: string
+  readonly content?: string
+  readonly mode: 'download' | 'save'
+}
+
+export interface ExportDocxSaveData {
+  readonly path: string
+  readonly absolutePath: string
+  readonly bytes: number
 }
 
 export interface ApiError {

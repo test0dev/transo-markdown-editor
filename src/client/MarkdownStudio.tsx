@@ -3,6 +3,8 @@ import type { MarkdownFileEntry } from '../shared/protocol.ts'
 import {
   buildAssetImageUrl,
   consumeWorkspaceEvents,
+  exportMarkdownDocxDownload,
+  exportMarkdownDocxToWorkspace,
   listWorkspaceMarkdownFiles,
   readWorkspaceMarkdownFile,
   uploadWorkspaceImage,
@@ -58,6 +60,16 @@ function RawViewIcon() {
   )
 }
 
+function ExportIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+      <polyline points="7 10 12 15 17 10" />
+      <line x1="12" y1="15" x2="12" y2="3" />
+    </svg>
+  )
+}
+
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
@@ -90,6 +102,8 @@ export function MarkdownStudio({ sessionId, inputActions, useTabInfo }: Markdown
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [externalConflict, setExternalConflict] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
+  const [exportMenuOpen, setExportMenuOpen] = useState(false)
+  const [exporting, setExporting] = useState(false)
 
   const activePathRef = useRef<string | null>(null)
   const contentRef = useRef('')
@@ -100,6 +114,7 @@ export function MarkdownStudio({ sessionId, inputActions, useTabInfo }: Markdown
   const pendingFlushRef = useRef(false)
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const rawGutterRef = useRef<HTMLDivElement | null>(null)
+  const exportMenuRef = useRef<HTMLDivElement | null>(null)
 
   activePathRef.current = activePath
   contentRef.current = content
@@ -286,6 +301,27 @@ export function MarkdownStudio({ sessionId, inputActions, useTabInfo }: Markdown
     }
   }, [effectiveSessionId, openFile, refreshFiles])
 
+  // Close export dropdown on outside click or Escape key.
+  useEffect(() => {
+    if (!exportMenuOpen) return
+    const onPointerDown = (event: PointerEvent) => {
+      if (exportMenuRef.current !== null && !exportMenuRef.current.contains(event.target as Node)) {
+        setExportMenuOpen(false)
+      }
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setExportMenuOpen(false)
+      }
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    window.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown)
+      window.removeEventListener('keydown', onKeyDown)
+    }
+  }, [exportMenuOpen])
+
   // Keyboard shortcut: Cmd/Ctrl + S flushes save immediately.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -377,6 +413,38 @@ export function MarkdownStudio({ sessionId, inputActions, useTabInfo }: Markdown
     [effectiveSessionId, showToast],
   )
 
+  const handleExportDocx = useCallback(
+    async (mode: 'download' | 'save') => {
+      const current = activePathRef.current
+      if (current === null || exporting) return
+      setExportMenuOpen(false)
+      setExporting(true)
+      setErrorMessage(null)
+      try {
+        if (mode === 'download') {
+          const res = await exportMarkdownDocxDownload(effectiveSessionId, current, contentRef.current)
+          if (!res.ok) {
+            setErrorMessage(res.error.message)
+            showToast(res.error.message)
+            return
+          }
+          showToast(L(`已导出并下载 ${res.data.fileName}`, `Downloaded ${res.data.fileName}`))
+        } else {
+          const res = await exportMarkdownDocxToWorkspace(effectiveSessionId, current, contentRef.current)
+          if (!res.ok) {
+            setErrorMessage(res.error.message)
+            showToast(res.error.message)
+            return
+          }
+          showToast(L(`已保存 Word 到 ${res.data.path}`, `Saved Word to ${res.data.path}`))
+        }
+      } finally {
+        setExporting(false)
+      }
+    },
+    [effectiveSessionId, exporting, showToast],
+  )
+
   const rawLineCount = useMemo(() => {
     if (content === '') return 1
     let count = 1
@@ -454,6 +522,45 @@ export function MarkdownStudio({ sessionId, inputActions, useTabInfo }: Markdown
             >
               {L('保存', 'Save')}
             </button>
+          )}
+
+          {activePath !== null && (
+            <div className={css.exportMenuWrap} ref={exportMenuRef}>
+              <button
+                type="button"
+                className={`${css.iconBtn} ${exportMenuOpen ? css.iconBtnActive : ''}`}
+                disabled={exporting}
+                aria-haspopup="menu"
+                aria-expanded={exportMenuOpen}
+                onClick={() => { setExportMenuOpen(v => !v) }}
+                title={L('导出为 Office 文档', 'Export to Office document')}
+              >
+                <ExportIcon />
+                <span>{exporting ? L('导出中…', 'Exporting…') : L('导出', 'Export')}</span>
+              </button>
+              {exportMenuOpen && (
+                <div className={css.exportMenu} role="menu" aria-label={L('导出选项', 'Export options')}>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className={css.exportMenuItem}
+                    onClick={() => { void handleExportDocx('download') }}
+                  >
+                    <span className={css.exportItemTitle}>{L('下载 Word (.docx)', 'Download Word (.docx)')}</span>
+                    <span className={css.exportItemDesc}>{L('直接导出并下载到本地', 'Export and download locally')}</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className={css.exportMenuItem}
+                    onClick={() => { void handleExportDocx('save') }}
+                  >
+                    <span className={css.exportItemTitle}>{L('保存 Word 到工作区', 'Save Word to Workspace')}</span>
+                    <span className={css.exportItemDesc}>{L('生成同名 .docx 到当前目录', 'Save sibling .docx next to this file')}</span>
+                  </button>
+                </div>
+              )}
+            </div>
           )}
 
           {activePath !== null && (

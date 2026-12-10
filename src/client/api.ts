@@ -2,12 +2,18 @@ import {
   ROUTES,
   type ApiEnvelope,
   type ApiError,
+  type ExportDocxSaveData,
   type FileListData,
   type FileReadData,
   type FileWriteData,
   type ImageUploadData,
   type MarkdownSseEvent,
 } from '../shared/protocol.ts'
+
+export interface ExportDocxDownloadData {
+  readonly fileName: string
+  readonly bytes: number
+}
 
 export type ApiResult<T> =
   | { readonly ok: true; readonly data: T }
@@ -145,6 +151,97 @@ export async function uploadWorkspaceImage(
       signal: signal ?? null,
     })
     return await parseEnvelope<ImageUploadData>(response)
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') {
+      return { ok: false, error: { code: 'aborted', message: 'aborted' } }
+    }
+    return { ok: false, error: { code: 'io', message: error instanceof Error ? error.message : String(error) } }
+  }
+}
+
+export async function exportMarkdownDocxToWorkspace(
+  sessionId: string,
+  filePath: string,
+  content: string,
+  signal?: AbortSignal,
+): Promise<ApiResult<ExportDocxSaveData>> {
+  try {
+    const response = await fetch(ROUTES.exportDocx, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'content-type': 'application/json', accept: 'application/json' },
+      body: JSON.stringify({
+        sessionId,
+        filePath,
+        content,
+        mode: 'save',
+      }),
+      signal: signal ?? null,
+    })
+    return await parseEnvelope<ExportDocxSaveData>(response)
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') {
+      return { ok: false, error: { code: 'aborted', message: 'aborted' } }
+    }
+    return { ok: false, error: { code: 'io', message: error instanceof Error ? error.message : String(error) } }
+  }
+}
+
+function defaultDocxFileName(filePath: string): string {
+  const base = filePath.split('/').at(-1) ?? 'document'
+  const stem = base.replace(/\.m(?:d|arkdown)$/iu, '') || 'document'
+  return `${stem}.docx`
+}
+
+function parseContentDispositionFileName(header: string | null): string | undefined {
+  if (header === null || header === '') return undefined
+  const utf8Match = /filename\*\s*=\s*UTF-8''([^;\r\n]+)/iu.exec(header)
+  if (utf8Match?.[1] !== undefined) {
+    try {
+      return decodeURIComponent(utf8Match[1].trim())
+    } catch {
+      /* ignore malformed encoding */
+    }
+  }
+  const plainMatch = /filename\s*=\s*"([^"]+)"/iu.exec(header)
+  return plainMatch?.[1]?.trim() || undefined
+}
+
+export async function exportMarkdownDocxDownload(
+  sessionId: string,
+  filePath: string,
+  content: string,
+  signal?: AbortSignal,
+): Promise<ApiResult<ExportDocxDownloadData>> {
+  try {
+    const response = await fetch(ROUTES.exportDocx, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        sessionId,
+        filePath,
+        content,
+        mode: 'download',
+      }),
+      signal: signal ?? null,
+    })
+    if (!response.ok) {
+      return await parseEnvelope<ExportDocxDownloadData>(response)
+    }
+    const blob = await response.blob()
+    const fileName = parseContentDispositionFileName(response.headers.get('content-disposition'))
+      ?? defaultDocxFileName(filePath)
+    const objectUrl = URL.createObjectURL(blob)
+    const anchor = document.createElement('a')
+    anchor.href = objectUrl
+    anchor.download = fileName
+    anchor.style.display = 'none'
+    document.body.appendChild(anchor)
+    anchor.click()
+    anchor.remove()
+    setTimeout(() => { URL.revokeObjectURL(objectUrl) }, 1000)
+    return { ok: true, data: { fileName, bytes: blob.size } }
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') {
       return { ok: false, error: { code: 'aborted', message: 'aborted' } }

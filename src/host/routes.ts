@@ -1,4 +1,6 @@
-import { ROUTES, type FileWriteRequest, type ImageUploadRequest, type MarkdownSseEvent } from '../shared/protocol.ts'
+import { basename, extname } from 'node:path'
+import { ROUTES, type ExportDocxRequest, type FileWriteRequest, type ImageUploadRequest, type MarkdownSseEvent } from '../shared/protocol.ts'
+import { markdownToDocxBuffer } from './export-docx.ts'
 import { MarkdownWorkspaceManager, WorkspaceError } from './workspace.ts'
 
 export interface FetchRegistration {
@@ -219,6 +221,53 @@ export function registerRoutes(connection: HostConnectionLike, deps: RouteDeps):
       bytes,
     })
     return json({ ok: true, data })
+  })
+
+  mount(ROUTES.exportDocx, ['POST'], async (request) => {
+    let body: ExportDocxRequest
+    try {
+      body = (await request.json()) as ExportDocxRequest
+    } catch {
+      throw new WorkspaceError('invalid-json', 'Request body must be valid JSON', 400)
+    }
+    if (
+      typeof body.sessionId !== 'string'
+      || typeof body.filePath !== 'string'
+      || (body.mode !== 'download' && body.mode !== 'save')
+    ) {
+      throw new WorkspaceError('invalid-body', 'sessionId, filePath, and mode ("download" | "save") are required', 400)
+    }
+    const workspaceRoot = await requireWorkspace(body.sessionId.trim())
+    const sourceMarkdown = typeof body.content === 'string'
+      ? body.content
+      : (await deps.manager.readMarkdownFile(workspaceRoot, body.filePath)).content
+    const stem = basename(body.filePath, extname(body.filePath)) || 'document'
+    const docxBuffer = await markdownToDocxBuffer(sourceMarkdown, {
+      title: stem,
+      resolveImage: async (src) => {
+        try {
+          return await deps.manager.readRelativeImage(workspaceRoot, body.filePath, src)
+        } catch {
+          return undefined
+        }
+      },
+    })
+
+    if (body.mode === 'save') {
+      const saved = await deps.manager.saveExportedSibling(workspaceRoot, body.filePath, '.docx', docxBuffer)
+      return json({ ok: true, data: saved })
+    }
+
+    const utf8Name = `${stem}.docx`
+    const asciiFallback = `${stem.replace(/[^\x20-\x7E]/gu, '_').replace(/["\\]/gu, '_') || 'document'}.docx`
+    return new Response(new Uint8Array(docxBuffer), {
+      status: 200,
+      headers: {
+        'content-type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        'content-disposition': `attachment; filename="${asciiFallback}"; filename*=UTF-8''${encodeURIComponent(utf8Name)}`,
+        'cache-control': 'no-store',
+      },
+    })
   })
 
   mount(ROUTES.events, ['GET'], async (request) => {

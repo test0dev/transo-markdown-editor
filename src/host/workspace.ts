@@ -468,6 +468,28 @@ export class MarkdownWorkspaceManager {
     }
   }
 
+  /** Save an exported sibling file (e.g. `.docx`) next to `baseMarkdownPath` inside the workspace. */
+  async saveExportedSibling(
+    workspaceRoot: string,
+    baseMarkdownPath: string,
+    extension: '.docx',
+    bytes: Uint8Array,
+  ): Promise<{ readonly path: string; readonly absolutePath: string; readonly bytes: number }> {
+    const { rootReal, absReal: mdAbs } = await this.resolveExistingFile(workspaceRoot, baseMarkdownPath, true)
+    const dirReal = await realpath(dirname(mdAbs))
+    if (!isWithinRoot(rootReal, dirReal)) {
+      throw new WorkspaceError('outside-workspace', 'Export directory escapes the workspace', 403)
+    }
+    const stem = basename(mdAbs, extname(mdAbs)) || 'document'
+    const targetAbs = join(dirReal, `${stem}${extension}`)
+    await writeFile(targetAbs, bytes)
+    return {
+      path: toPosix(relative(rootReal, targetAbs)),
+      absolutePath: targetAbs,
+      bytes: bytes.byteLength,
+    }
+  }
+
   /**
    * Subscribe to external Markdown changes in `workspaceRoot`.
    * Self-writes made via `writeMarkdownFile` are suppressed cleanly.
