@@ -236,7 +236,7 @@ export function registerRoutes(connection: HostConnectionLike, deps: RouteDeps):
       status: 200,
       headers: {
         'content-type': asset.mimeType,
-        'cache-control': 'no-cache',
+        'cache-control': 'no-store',
       },
     })
   })

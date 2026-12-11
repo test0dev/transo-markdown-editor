@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, mkdir, rename, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, it } from 'node:test'
+import { buildAssetImageUrl, resolveWorkspaceAssetPath } from '../src/client/api.ts'
 import { MarkdownWorkspaceManager, WorkspaceError } from '../src/host/workspace.ts'
 import type { MarkdownSseEvent } from '../src/shared/protocol.ts'
 
@@ -167,5 +168,80 @@ describe('MarkdownWorkspaceManager', () => {
       manager.dispose()
       await rm(root, { recursive: true, force: true })
     }
+  })
+
+  it('emits asset-changed with distinct content versions when referenced SVG is atomically updated', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'tme-asset-watch-'))
+    const manager = new MarkdownWorkspaceManager()
+    const events: MarkdownSseEvent[] = []
+    try {
+      await mkdir(join(root, 'outputs'), { recursive: true })
+      await writeFile(join(root, 'sample_returns_10.md'), '![Chart](outputs/sample_returns_10.svg)\n', 'utf8')
+      const svgPath = join(root, 'outputs', 'sample_returns_10.svg')
+      await writeFile(svgPath, '<svg xmlns="http://www.w3.org/2000/svg"><text>405.11</text></svg>', 'utf8')
+
+      const sub = await manager.subscribe(root, (ev) => { events.push(ev) })
+      try {
+        // Let macOS FSEvents settle any delayed events from fixture creation
+        await new Promise(resolve => setTimeout(resolve, 250))
+        events.length = 0
+
+        // Atomic write pattern used by transo-editable-chart (write .tmp then rename over .svg)
+        const tmp1 = `${svgPath}.1111.tmp`
+        await writeFile(tmp1, '<svg xmlns="http://www.w3.org/2000/svg"><text>230.00</text></svg>', 'utf8')
+        await rename(tmp1, svgPath)
+        await new Promise(resolve => setTimeout(resolve, 400))
+
+        const firstEvents = events.filter(
+          (e): e is Extract<MarkdownSseEvent, { type: 'asset-changed' }> => e.type === 'asset-changed',
+        )
+        assert.ok(firstEvents.length >= 1, 'Expected asset-changed event after atomic SVG update')
+        assert.equal(firstEvents.at(-1)?.path, 'outputs/sample_returns_10.svg')
+        assert.equal(events.filter(e => e.type === 'tree-changed').length, 0, 'Asset update must not emit tree-changed')
+        assert.equal(
+          firstEvents.some(e => e.path.endsWith('.tmp')),
+          false,
+          'Temporary .tmp files must be ignored',
+        )
+        const v1 = firstEvents.at(-1)!.version
+
+        // Equal-byte-length edit must still produce a distinct version hash
+        const tmp2 = `${svgPath}.2222.tmp`
+        await writeFile(tmp2, '<svg xmlns="http://www.w3.org/2000/svg"><text>340.00</text></svg>', 'utf8')
+        await rename(tmp2, svgPath)
+        await new Promise(resolve => setTimeout(resolve, 400))
+
+        const allEvents = events.filter(
+          (e): e is Extract<MarkdownSseEvent, { type: 'asset-changed' }> => e.type === 'asset-changed',
+        )
+        const v2 = allEvents.at(-1)!.version
+        assert.notEqual(v2, v1, 'Content hash version must change even when byte length is identical')
+
+        const loaded = await manager.readRelativeImage(root, 'sample_returns_10.md', 'outputs/sample_returns_10.svg')
+        assert.equal(loaded.mimeType, 'image/svg+xml')
+        assert.match(Buffer.from(loaded.bytes).toString('utf8'), /340\.00/)
+      } finally {
+        sub.unsubscribe()
+      }
+    } finally {
+      manager.dispose()
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+
+  it('resolves relative, root-relative, encoded, and versioned asset image URLs consistently', () => {
+    assert.equal(resolveWorkspaceAssetPath('sample_returns_10.md', 'outputs/sample_returns_10.svg'), 'outputs/sample_returns_10.svg')
+    assert.equal(resolveWorkspaceAssetPath('sample_returns_10.md', './outputs/sample_returns_10.svg'), 'outputs/sample_returns_10.svg')
+    assert.equal(resolveWorkspaceAssetPath('reports/q1/summary.md', '../charts/outputs/trend.svg'), 'reports/charts/outputs/trend.svg')
+    assert.equal(resolveWorkspaceAssetPath('reports/q1/summary.md', '../../outputs/trend.svg'), 'outputs/trend.svg')
+    assert.equal(resolveWorkspaceAssetPath('reports/q1/summary.md', '/outputs/trend.svg'), 'outputs/trend.svg')
+    assert.equal(resolveWorkspaceAssetPath('sample_returns_10.md', 'outputs/chart%20%E5%9B%BE.svg?raw=1#top'), 'outputs/chart 图.svg')
+    assert.equal(resolveWorkspaceAssetPath('reports/q1/summary.md', '../../../escape.svg'), undefined)
+    assert.equal(resolveWorkspaceAssetPath('sample_returns_10.md', 'https://example.com/a.svg'), undefined)
+    assert.equal(resolveWorkspaceAssetPath('sample_returns_10.md', 'data:image/svg+xml;base64,PHN2Zz4='), undefined)
+
+    const url = buildAssetImageUrl('sess-1', 'sample_returns_10.md', 'outputs/sample_returns_10.svg', 'abc123')
+    assert.ok(url?.includes('&v=abc123'))
+    assert.equal(buildAssetImageUrl('sess-1', 'sample_returns_10.md', 'https://example.com/a.svg', 'abc123'), 'https://example.com/a.svg')
   })
 })

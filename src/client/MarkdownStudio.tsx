@@ -9,6 +9,7 @@ import {
   listWorkspaceMarkdownFiles,
   readWorkspaceMarkdownFile,
   renameWorkspaceMarkdownFile,
+  resolveWorkspaceAssetPath,
   uploadWorkspaceImage,
   writeWorkspaceMarkdownFile,
 } from './api.ts'
@@ -196,6 +197,8 @@ export function MarkdownStudio({ sessionId, inputActions, useTabInfo }: Markdown
   const [activePath, setActivePath] = useState<string | null>(null)
   const [content, setContent] = useState('')
   const [externalRevision, setExternalRevision] = useState(0)
+  const [assetRevisions, setAssetRevisions] = useState<Readonly<Record<string, string>>>({})
+  const [assetEpoch, setAssetEpoch] = useState(0)
   const [diskVersion, setDiskVersion] = useState<string | undefined>(undefined)
   const [fileLoading, setFileLoading] = useState(false)
   const [saveState, setSaveState] = useState<SaveState>('saved')
@@ -318,6 +321,9 @@ export function MarkdownStudio({ sessionId, inputActions, useTabInfo }: Markdown
       setContent(res.data.content)
       setDiskVersion(res.data.version)
       setExternalRevision(rev => rev + 1)
+      if (options.silent !== true) {
+        setAssetEpoch(epoch => epoch + 1)
+      }
       setExternalConflict(false)
       setSaveState(options.silent === true ? 'synced' : 'saved')
     },
@@ -350,6 +356,8 @@ export function MarkdownStudio({ sessionId, inputActions, useTabInfo }: Markdown
     setActivePath(null)
     setContent('')
     setDiskVersion(undefined)
+    setAssetRevisions({})
+    setAssetEpoch(epoch => epoch + 1)
     dirtyRef.current = false
     setExternalConflict(false)
     setErrorMessage(null)
@@ -366,13 +374,28 @@ export function MarkdownStudio({ sessionId, inputActions, useTabInfo }: Markdown
     const controller = new AbortController()
     let retryTimer: ReturnType<typeof setTimeout> | undefined
     let closed = false
+    let hasConnectedOnce = false
 
     const connect = async (): Promise<void> => {
       while (!closed && !controller.signal.aborted) {
         try {
           await consumeWorkspaceEvents(effectiveSessionId, controller.signal, (event) => {
+            if (event.type === 'hello') {
+              if (hasConnectedOnce) {
+                setAssetRevisions({})
+                setAssetEpoch(epoch => epoch + 1)
+              }
+              hasConnectedOnce = true
+              return
+            }
             if (event.type === 'tree-changed') {
               void refreshFiles(false)
+              return
+            }
+            if (event.type === 'asset-changed') {
+              setAssetRevisions(prev =>
+                prev[event.path] === event.version ? prev : { ...prev, [event.path]: event.version },
+              )
               return
             }
             if (event.type === 'file-changed') {
@@ -580,9 +603,13 @@ export function MarkdownStudio({ sessionId, inputActions, useTabInfo }: Markdown
     (source: string) => {
       const current = activePathRef.current
       if (current === null) return source
-      return buildAssetImageUrl(effectiveSessionId, current, source)
+      const assetRelPath = resolveWorkspaceAssetPath(current, source)
+      const version = assetRelPath !== undefined
+        ? (assetRevisions[assetRelPath] ?? String(assetEpoch))
+        : String(assetEpoch)
+      return buildAssetImageUrl(effectiveSessionId, current, source, version)
     },
-    [effectiveSessionId],
+    [effectiveSessionId, activePath, assetRevisions, assetEpoch],
   )
 
   const handleUploadImage = useCallback(
@@ -787,6 +814,7 @@ export function MarkdownStudio({ sessionId, inputActions, useTabInfo }: Markdown
                 onClick={() => {
                   if (viewMode !== 'rich') {
                     setExternalRevision(rev => rev + 1)
+                    setAssetEpoch(epoch => epoch + 1)
                     setViewMode('rich')
                   }
                 }}

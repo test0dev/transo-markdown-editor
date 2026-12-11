@@ -161,11 +161,59 @@ export async function deleteWorkspaceMarkdownFile(
   }
 }
 
-export function buildAssetImageUrl(sessionId: string, baseMarkdownPath: string, src: string): string | undefined {
+/**
+ * Resolve a Markdown image destination relative to `baseMarkdownPath` into a
+ * workspace-relative POSIX path matching host `asset-changed` SSE events.
+ * Returns `undefined` for external/inline URLs or paths escaping the workspace.
+ */
+export function resolveWorkspaceAssetPath(baseMarkdownPath: string, rawSrc: string): string | undefined {
+  const trimmed = rawSrc.trim()
+  if (trimmed === '' || /^(?:https?:|data:|blob:)/iu.test(trimmed)) return undefined
+  const withoutQuery = trimmed.split(/[?#]/u)[0] ?? ''
+  if (withoutQuery === '') return undefined
+  let decoded = withoutQuery
+  try {
+    decoded = decodeURIComponent(withoutQuery)
+  } catch {
+    /* keep raw string if percent-encoding is malformed */
+  }
+  const normalizedSrc = decoded.replaceAll('\\', '/')
+  if (normalizedSrc.includes('\0')) return undefined
+
+  const baseNorm = baseMarkdownPath.trim().replaceAll('\\', '/').replace(/^\/+/u, '')
+  const baseSlash = baseNorm.lastIndexOf('/')
+  const baseDir = baseSlash === -1 ? '' : baseNorm.slice(0, baseSlash)
+
+  const combined = normalizedSrc.startsWith('/')
+    ? normalizedSrc.replace(/^\/+/u, '')
+    : baseDir === ''
+      ? normalizedSrc
+      : `${baseDir}/${normalizedSrc}`
+
+  const segments: string[] = []
+  for (const part of combined.split('/')) {
+    if (part === '' || part === '.') continue
+    if (part === '..') {
+      if (segments.length === 0) return undefined
+      segments.pop()
+    } else {
+      segments.push(part)
+    }
+  }
+  return segments.length === 0 ? undefined : segments.join('/')
+}
+
+export function buildAssetImageUrl(
+  sessionId: string,
+  baseMarkdownPath: string,
+  src: string,
+  version?: string,
+): string | undefined {
   const trimmed = src.trim()
   if (trimmed === '') return undefined
   if (/^(?:https?:|data:|blob:)/iu.test(trimmed)) return trimmed
-  return `${ROUTES.asset}?sessionId=${encodeURIComponent(sessionId)}&file=${encodeURIComponent(baseMarkdownPath)}&src=${encodeURIComponent(trimmed)}`
+  const base = `${ROUTES.asset}?sessionId=${encodeURIComponent(sessionId)}&file=${encodeURIComponent(baseMarkdownPath)}&src=${encodeURIComponent(trimmed)}`
+  return version === undefined || version === '' ? base : `${base}&v=${encodeURIComponent(version)}`
 }
 
 function fileToBase64(file: File): Promise<string> {

@@ -74,6 +74,10 @@ export function isMarkdownPath(filePath: string): boolean {
   return lower.endsWith('.md') || lower.endsWith('.markdown')
 }
 
+export function isImageAssetPath(filePath: string): boolean {
+  return IMAGE_MIME[extname(filePath).toLowerCase()] !== undefined
+}
+
 export function sha256Hex(content: string | Uint8Array): string {
   return createHash('sha256').update(content).digest('hex')
 }
@@ -109,6 +113,7 @@ interface WatchedRoot {
   watcher: FSWatcher | null
   subscribers: Set<(event: MarkdownSseEvent) => void>
   pendingFiles: Set<string>
+  pendingAssets: Set<string>
   pendingTree: boolean
   timer: NodeJS.Timeout | undefined
 }
@@ -554,6 +559,7 @@ export class MarkdownWorkspaceManager {
         watcher: null,
         subscribers: new Set(),
         pendingFiles: new Set(),
+        pendingAssets: new Set(),
         pendingTree: false,
         timer: undefined,
       }
@@ -611,6 +617,8 @@ export class MarkdownWorkspaceManager {
     if (isMarkdownPath(relPosix)) {
       watched.pendingFiles.add(relPosix)
       watched.pendingTree = true
+    } else if (isImageAssetPath(relPosix)) {
+      watched.pendingAssets.add(relPosix)
     } else {
       return
     }
@@ -625,8 +633,10 @@ export class MarkdownWorkspaceManager {
     const watched = this.watches.get(rootReal)
     if (watched === undefined) return
     const files = [...watched.pendingFiles]
+    const assets = [...watched.pendingAssets]
     const treeChanged = watched.pendingTree
     watched.pendingFiles.clear()
+    watched.pendingAssets.clear()
     watched.pendingTree = false
 
     let emittedExternal = false
@@ -657,6 +667,26 @@ export class MarkdownWorkspaceManager {
 
     if (treeChanged && emittedExternal) {
       for (const sub of watched.subscribers) sub({ type: 'tree-changed' })
+    }
+
+    for (const relPosix of assets) {
+      const full = join(rootReal, relPosix)
+      try {
+        const info = await stat(full)
+        if (!info.isFile() || info.size === 0 || info.size > MAX_FILE_BYTES) continue
+        const bytes = await readFile(full)
+        const version = sha256Hex(bytes).slice(0, 16)
+        const event: MarkdownSseEvent = {
+          type: 'asset-changed',
+          path: relPosix,
+          version,
+          mtimeMs: info.mtimeMs,
+          bytes: info.size,
+        }
+        for (const sub of watched.subscribers) sub(event)
+      } catch {
+        // Asset removed or transiently inaccessible during write; ignore until recreated.
+      }
     }
   }
 

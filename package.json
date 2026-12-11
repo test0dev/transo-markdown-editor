@@ -1,6 +1,6 @@
 {
   "name": "@transo/transo-markdown-editor",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "license": "MIT",
   "author": "Transo",
   "description": "Edit and preview Markdown with tables, math formulas, Mermaid diagrams, syntax highlighting, quote-to-chat, and export to Word, PDF, PPT, Excel, and HTML.",

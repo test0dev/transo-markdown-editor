@@ -144,4 +144,11 @@ export type MarkdownSseEvent =
       readonly mtimeMs: number
       readonly bytes: number
     }
+  | {
+      readonly type: 'asset-changed'
+      readonly path: string
+      readonly version: string
+      readonly mtimeMs: number
+      readonly bytes: number
+    }
   | { readonly type: 'tree-changed' }
