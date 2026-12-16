@@ -64,6 +64,8 @@ function tokenizeBlockMath(source: string) {
     }
     const rawEnd = consumeBlockLineEnd(source, closeIndex + closeToken.length)
     if (rawEnd === undefined) {
+      // A closing bracket followed by prose ends the candidate, not a search for a later citation.
+      if (closeToken === '\\]') return undefined
       searchFrom = closeIndex + closeToken.length
       continue
     }
@@ -130,7 +132,9 @@ export const MarkdownBlockMath = BlockMath.extend({
     level: 'block',
     start(source: string) {
       const dollar = source.indexOf('$$')
-      const bracket = source.indexOf('\\[')
+      // Marked already tries the current block. Only interrupt prose at a new line.
+      const bracketLine = source.indexOf('\n\\[')
+      const bracket = bracketLine === -1 ? -1 : bracketLine + 1
       if (dollar === -1) return bracket
       if (bracket === -1) return dollar
       return Math.min(dollar, bracket)

@@ -45,6 +45,13 @@
 }
 
 .simple-editor-scroll {
+  --tme-paper: #fdfcf8;
+  --tme-ink: #2a2622;
+  --tme-muted: #625950;
+  --tme-rule: #d6d4cd;
+  --tme-inset: #f0efea;
+  background: var(--tme-paper);
+  color: var(--tme-ink);
   position: relative;
   flex: 1;
   min-height: 0;
@@ -55,8 +62,17 @@
   scrollbar-color: var(--tt-scrollbar-color) transparent;
 }
 
+:is(.dark, [data-ds-dark-theme], [data-theme="dark"]) .simple-editor-scroll {
+  --tme-paper: #1e1d1b;
+  --tme-ink: #edeae3;
+  --tme-muted: #bdb6aa;
+  --tme-rule: #48453f;
+  --tme-inset: #2c2a27;
+}
+
 .simple-editor-content {
-  max-width: 780px;
+  /* A 768px text column with up to 36px of padding on each side. */
+  max-width: 840px;
   width: 100%;
   margin: 0 auto;
   min-height: 100%;
@@ -65,12 +81,165 @@
 }
 
 .simple-editor-content .tiptap.ProseMirror.simple-editor {
+  --link-text-color: color-mix(in srgb, var(--tt-brand-color-500) 45%, var(--tme-ink));
+  --blockquote-bg-color: var(--tme-rule);
+  --horizontal-rule-color: var(--tme-rule);
+  --tt-table-border-color: var(--tme-rule);
+  --tt-table-header-bg: color-mix(in srgb, var(--tme-inset) 50%, transparent);
+  --tt-table-stripe-bg: transparent;
+  --tt-inline-code-bg-color: var(--tme-inset);
+  --tt-inline-code-text-color: var(--tme-ink);
+  --tt-codeblock-bg: var(--tme-inset);
+  --tt-codeblock-header-bg: transparent;
+  --tt-codeblock-border: var(--tme-rule);
+  --tt-codeblock-text: var(--tme-ink);
+  --tt-codeblock-muted: var(--tme-muted);
   flex: 1;
   outline: none;
-  padding: 2rem 2.25rem 25vh;
-  font-size: 14.5px;
-  line-height: 1.72;
+  padding: 28px clamp(16px, 5%, 36px) 25vh;
+  font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.625;
+  line-break: strict;
+  text-autospace: normal;
   color: inherit;
+  overflow-wrap: anywhere;
+}
+
+.simple-editor-content .tiptap.ProseMirror p {
+  font-size: inherit;
+  line-height: inherit;
+  margin: 0;
+}
+
+.simple-editor-content .tiptap.ProseMirror > :is(p, ul, ol, blockquote, .tableWrapper),
+.simple-editor-content .tiptap.ProseMirror .tme-code-block {
+  margin: 0 0 12px;
+}
+
+.simple-editor-content .tiptap.ProseMirror p + p {
+  margin-top: 12px;
+}
+
+.simple-editor-content .tiptap.ProseMirror strong {
+  font-weight: 600;
+}
+
+/* Match lining figures to the optical center of Songti SC at each section weight. */
+@font-face {
+  font-family: "TME Section Serif";
+  src: local("Baskerville-SemiBold");
+  font-weight: 600;
+  size-adjust: 94%;
+}
+
+@font-face {
+  font-family: "TME Section Serif";
+  src: local("Baskerville");
+  font-weight: 500;
+  size-adjust: 96%;
+}
+
+.simple-editor-content .tiptap.ProseMirror :is(h1, h2, h3, h4, h5, h6) {
+  --tme-heading-font: Charter, "Times New Roman", "Songti SC", "Source Han Serif SC", "Noto Serif CJK SC", SimSun, serif;
+  font-family: var(--tme-heading-font);
+  font-variant-numeric: lining-nums;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 24px;
+  text-wrap: balance;
+  margin: 16px 0 8px;
+}
+
+.simple-editor-content .tiptap.ProseMirror h1 {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 32px;
+  margin: 24px 0 16px;
+}
+
+.simple-editor-content .tiptap.ProseMirror :is(h2, h3) {
+  font-family: "TME Section Serif", var(--tme-heading-font);
+  line-height: 28px;
+}
+
+.simple-editor-content .tiptap.ProseMirror h2 {
+  font-size: 20px;
+  font-weight: 600;
+  margin: 20px 0 12px;
+}
+
+.simple-editor-content .tiptap.ProseMirror h3 {
+  font-size: 18px;
+}
+
+.simple-editor-content .tiptap.ProseMirror h4 {
+  font-size: 16px;
+}
+
+.simple-editor-content .tiptap.ProseMirror h6 {
+  font-size: 14px;
+  color: var(--tme-muted);
+}
+
+.simple-editor-content .tiptap.ProseMirror > :first-child {
+  margin-top: 0;
+}
+
+.simple-editor-content .tiptap.ProseMirror :is(ol, ul:not([data-type=taskList])) {
+  padding-left: 20px;
+}
+
+.simple-editor-content .tiptap.ProseMirror li {
+  line-height: 1.5;
+}
+
+.simple-editor-content .tiptap.ProseMirror li + li {
+  margin-top: 4px;
+}
+
+.simple-editor-content .tiptap.ProseMirror blockquote {
+  padding: 0 0 0 16px;
+  color: var(--tme-muted);
+}
+
+.simple-editor-content .tiptap.ProseMirror [data-type=horizontalRule] {
+  margin: 12px 0;
+  padding: 12px 0;
+}
+
+.simple-editor-content .tiptap.ProseMirror hr {
+  margin: 0;
+}
+
+.simple-editor-content .tiptap.ProseMirror table {
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.simple-editor-content .tiptap.ProseMirror :is(th, td) {
+  padding: 6px 8px;
+}
+
+.simple-editor-content .tiptap.ProseMirror th {
+  font-weight: 500;
+}
+
+.simple-editor-content .tiptap.ProseMirror :not(pre) > code {
+  padding: 2px 6px;
+  border: none;
+  border-radius: 4px;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.simple-editor-content .tiptap.ProseMirror .tme-code-block {
+  border-radius: 6px;
+}
+
+.simple-editor-content .tiptap.ProseMirror .tme-code-pre {
+  font-size: 12px;
+  line-height: 16px;
 }
 
 .simple-editor-content .tiptap.ProseMirror.simple-editor p.is-editor-empty:first-child::before {
@@ -134,6 +303,6 @@
 
 @media screen and (max-width: 520px) {
   .simple-editor-content .tiptap.ProseMirror.simple-editor {
-    padding: 1.25rem 1.25rem 25vh;
+    padding-top: 1.25rem;
   }
 }
