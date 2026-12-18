@@ -1,4 +1,16 @@
 .simple-editor-wrapper {
+  --tme-bg-page: var(--dsw-alias-bg-base, var(--tt-bg-color, #ffffff));
+  --tme-bg-surface: var(--dsw-alias-bg-layer-1, var(--tt-card-bg-color, #ffffff));
+  --tme-bg-subtle: var(--dsw-alias-interactive-bg-hover, rgba(15, 22, 36, 0.05));
+  --tme-bg-active: rgba(59, 130, 246, 0.13);
+  --tme-border: var(--dsw-alias-border-l2, var(--tt-border-color, rgba(37, 39, 45, 0.14)));
+  --tme-border-strong: var(--dsw-alias-border-l3, var(--tt-border-color, rgba(37, 39, 45, 0.24)));
+  --tme-text-primary: var(--dsw-alias-label-primary, var(--tt-theme-text, #18181b));
+  --tme-text-secondary: var(--dsw-alias-label-secondary, var(--tt-gray-light-700, #3f3f46));
+  --tme-text-muted: var(--dsw-alias-label-tertiary, var(--tt-gray-light-500, #71717a));
+  --tme-accent: var(--dsw-alias-button-primary-fill, var(--tt-brand-color-500, #2563eb));
+  --tme-accent-fg: var(--dsw-alias-label-primary-foreground, #ffffff);
+  --tme-shadow: 0 12px 32px rgba(0, 0, 0, 0.16), 0 2px 8px rgba(0, 0, 0, 0.08);
   position: relative;
   display: flex;
   flex-direction: column;
@@ -8,8 +20,22 @@
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  background: var(--bg-page, var(--tt-bg-color));
-  color: var(--text-primary, var(--tt-theme-text));
+  background: var(--dsw-alias-bg-base, var(--tt-bg-color));
+  color: var(--dsw-alias-label-primary, var(--tt-theme-text));
+}
+
+:is(.dark, [data-ds-dark-theme], [data-theme="dark"]) .simple-editor-wrapper {
+  --tme-bg-page: var(--dsw-alias-bg-base, var(--tt-bg-color, #0e0e11));
+  --tme-bg-surface: var(--dsw-alias-bg-layer-1, var(--tt-card-bg-color, #19191a));
+  --tme-bg-subtle: var(--dsw-alias-interactive-bg-hover, rgba(231, 231, 243, 0.08));
+  --tme-bg-active: rgba(122, 82, 255, 0.22);
+  --tme-border: var(--dsw-alias-border-l2, var(--tt-border-color, rgba(238, 238, 246, 0.14)));
+  --tme-border-strong: var(--dsw-alias-border-l3, var(--tt-border-color, rgba(239, 239, 245, 0.24)));
+  --tme-text-primary: var(--dsw-alias-label-primary, var(--tt-theme-text, #f5f5f5));
+  --tme-text-secondary: var(--dsw-alias-label-secondary, var(--tt-gray-dark-700, #c0c0c3));
+  --tme-text-muted: var(--dsw-alias-label-tertiary, var(--tt-gray-dark-500, #8a8a93));
+  --tme-accent: var(--dsw-alias-button-primary-fill, var(--tt-brand-color-400, #7a52ff));
+  --tme-shadow: 0 14px 36px rgba(0, 0, 0, 0.55), 0 2px 10px rgba(0, 0, 0, 0.35);
 }
 
 .simple-editor-wrapper,
@@ -35,6 +61,62 @@
   background: var(--bg-surface, var(--tt-toolbar-bg-color));
   border-bottom: 1px solid var(--border-subtle, var(--tt-toolbar-border-color));
   overflow-x: visible;
+}
+
+.simple-editor-toolbar.simple-editor-toolbar--compact.tiptap-toolbar[data-variant="fixed"] {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  height: 36px;
+  min-height: 36px;
+  max-height: 36px;
+  padding: 0 8px;
+  align-items: center;
+  gap: 2px;
+  row-gap: 0;
+  column-gap: 2px;
+  background: var(--dsw-alias-bg-base, var(--tt-toolbar-bg-color));
+  border-bottom: 1px solid var(--dsw-alias-border-l2, var(--tt-toolbar-border-color));
+}
+
+.simple-editor-toolbar.simple-editor-toolbar--compact.tiptap-toolbar[data-variant="fixed"]::-webkit-scrollbar {
+  display: none;
+}
+
+.simple-editor-toolbar--compact .tiptap-toolbar-group {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.simple-editor-toolbar--compact .tiptap-button,
+.simple-editor-toolbar--compact button {
+  height: 26px;
+  min-height: 26px;
+  min-width: 26px;
+  padding: 0 6px;
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.simple-editor-toolbar--compact .tiptap-button .tiptap-button-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.simple-editor-toolbar--compact .tiptap-separator[data-orientation="vertical"] {
+  height: 16px;
+  width: 1px;
+  margin: 0 3px;
+  background-color: var(--dsw-alias-border-l2, var(--tt-border-color));
 }
 
 .simple-editor-upload-error {

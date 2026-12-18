@@ -185,6 +185,7 @@ export interface MarkdownExtensionOptions {
   readonly resolveImage?: (source: string) => string | undefined
   readonly uploadImage?: (file: File) => Promise<string>
   readonly onMathClick?: (kind: 'inline' | 'block', node: ProseMirrorNode, pos: number) => void
+  readonly extraExtensions?: Extensions
 }
 
 export function createMarkdownExtensions({
@@ -192,8 +193,9 @@ export function createMarkdownExtensions({
   resolveImage,
   uploadImage,
   onMathClick,
+  extraExtensions,
 }: MarkdownExtensionOptions = {}): Extensions {
-  return [
+  const baseExtensions: Extensions = [
     StarterKit.configure({
       codeBlock: false,
       horizontalRule: false,
@@ -256,4 +258,8 @@ export function createMarkdownExtensions({
       placeholder,
     }),
   ]
+  if (extraExtensions !== undefined && extraExtensions.length > 0) {
+    return [...baseExtensions, ...extraExtensions]
+  }
+  return baseExtensions
 }

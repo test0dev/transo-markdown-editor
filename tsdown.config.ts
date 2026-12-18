@@ -160,4 +160,64 @@ const clientConfig: UserConfig = {
   },
 }
 
-export default defineConfig([hostConfig, clientConfig])
+const EDITOR_EXTERNAL_MODULES = [
+  'react',
+  'react/jsx-runtime',
+  'react/jsx-dev-runtime',
+  'react-dom',
+  'react-dom/client',
+  '@tiptap/core',
+  '@tiptap/react',
+  '@tiptap/pm',
+] as const
+
+const isEditorExternalModule = (specifier: string): boolean =>
+  EDITOR_EXTERNAL_MODULES.some(mod => specifier === mod || specifier.startsWith(`${mod}/`))
+
+const editorConfig: UserConfig = {
+  name: `${pkg.name}/editor`,
+  entry: { editor: 'src/client/editor/index.ts' },
+  outDir: 'lib',
+  format: ['esm'],
+  platform: 'browser',
+  target: 'es2024',
+  fixedExtension: false,
+  dts: true,
+  clean: false,
+  sourcemap: false,
+  define: {
+    'process.env.NODE_ENV': JSON.stringify(process.env.NODE_ENV ?? 'production'),
+  },
+  plugins: [clientPurityGate, cssPlugin],
+  deps: {
+    onlyBundle: false,
+    neverBundle: isEditorExternalModule,
+    alwaysBundle: (specifier: string) => !isEditorExternalModule(specifier),
+  },
+  outputOptions: {
+    codeSplitting: false,
+  },
+}
+
+const docxExportConfig: UserConfig = {
+  name: `${pkg.name}/docx-export`,
+  entry: { 'docx-export': 'src/host/export/index.ts' },
+  outDir: 'lib',
+  format: ['esm'],
+  platform: 'node',
+  target: 'es2024',
+  fixedExtension: false,
+  dts: true,
+  clean: false,
+  sourcemap: false,
+  deps: {
+    onlyBundle: false,
+    neverBundle: [/^node:/],
+    alwaysBundle: (specifier: string) => !isBuiltin(specifier),
+  },
+  outputOptions: {
+    codeSplitting: false,
+  },
+}
+
+export default defineConfig([hostConfig, clientConfig, editorConfig, docxExportConfig])

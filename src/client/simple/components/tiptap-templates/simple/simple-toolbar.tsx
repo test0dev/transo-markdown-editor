@@ -1,3 +1,4 @@
+import type { ReactNode } from "react"
 import { L } from "../../../../i18n.ts"
 import {
   Toolbar,
@@ -18,13 +19,62 @@ import { UndoRedoButton } from "../../tiptap-ui/undo-redo-button"
 
 export interface SimpleToolbarProps {
   readonly onUploadImage?: ImageUploadHandler | undefined
+  readonly toolbarSlot?: ReactNode
+  readonly compact?: boolean | undefined
 }
 
 /**
  * Official Tiptap Simple Editor toolbar (without search, theme toggle, or formula insert).
  * @see https://tiptap.dev/docs/ui-components/templates/simple-editor
  */
-export function SimpleToolbar({ onUploadImage }: SimpleToolbarProps) {
+export function SimpleToolbar({ onUploadImage, toolbarSlot, compact = false }: SimpleToolbarProps) {
+  const hasToolbarSlot = toolbarSlot !== undefined && toolbarSlot !== null && toolbarSlot !== false
+
+  if (compact) {
+    return (
+      <Toolbar
+        className="simple-editor-toolbar simple-editor-toolbar--compact"
+        data-compact="true"
+        aria-label={L("Markdown 格式工具栏", "Markdown formatting toolbar")}
+      >
+        <ToolbarGroup>
+          <UndoRedoButton action="undo" />
+          <UndoRedoButton action="redo" />
+        </ToolbarGroup>
+
+        <ToolbarSeparator />
+
+        <ToolbarGroup>
+          <HeadingDropdownMenu levels={[1, 2, 3, 4]} />
+          <ListDropdownMenu types={["bulletList", "orderedList", "taskList"]} />
+        </ToolbarGroup>
+
+        <ToolbarSeparator />
+
+        <ToolbarGroup>
+          <MarkButton type="bold" />
+          <MarkButton type="italic" />
+          <MarkButton type="code" />
+          <LinkPopover />
+        </ToolbarGroup>
+
+        <ToolbarSeparator />
+
+        <ToolbarGroup>
+          <TableDropdownMenu />
+          <ImageUploadButton onUploadImage={onUploadImage} />
+        </ToolbarGroup>
+
+        {hasToolbarSlot && (
+          <>
+            <ToolbarSeparator />
+            <ToolbarGroup>{toolbarSlot}</ToolbarGroup>
+          </>
+        )}
+      </Toolbar>
+    )
+  }
+
   return (
     <Toolbar
       className="simple-editor-toolbar"
@@ -71,6 +121,13 @@ export function SimpleToolbar({ onUploadImage }: SimpleToolbarProps) {
         <TableDropdownMenu />
         <ImageUploadButton onUploadImage={onUploadImage} />
       </ToolbarGroup>
+
+      {hasToolbarSlot && (
+        <>
+          <ToolbarSeparator />
+          <ToolbarGroup>{toolbarSlot}</ToolbarGroup>
+        </>
+      )}
     </Toolbar>
   )
 }

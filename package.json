@@ -1,6 +1,6 @@
 {
   "name": "@transo/transo-markdown-editor",
-  "version": "0.2.5",
+  "version": "0.2.7",
   "license": "MIT",
   "author": "Transo",
   "description": "Edit and preview Markdown with tables, math formulas, Mermaid diagrams, syntax highlighting, quote-to-chat, and export to Word, PDF, PPT, Excel, and HTML.",
@@ -16,6 +16,16 @@
   "exports": {
     ".": "./lib/index.js",
     "./client": "./lib/client.js",
+    "./editor": {
+      "types": "./lib/editor.d.ts",
+      "import": "./lib/editor.js",
+      "default": "./lib/editor.js"
+    },
+    "./docx-export": {
+      "types": "./lib/docx-export.d.ts",
+      "import": "./lib/docx-export.js",
+      "default": "./lib/docx-export.js"
+    },
     "./cordis.patch.yml": "./cordis.patch.yml",
     "./icon": "./icon.svg",
     "./locale/*": "./locale/*",
@@ -57,10 +67,26 @@
     "dsh": ">=0.2.2-rc.1"
   },
   "peerDependencies": {
-    "react": "^18.2.0 || ^19.0.0"
+    "react": "^18.2.0 || ^19.0.0",
+    "react-dom": "^18.2.0 || ^19.0.0",
+    "@tiptap/core": "^3.0.0",
+    "@tiptap/pm": "^3.0.0",
+    "@tiptap/react": "^3.0.0"
   },
   "peerDependenciesMeta": {
     "react": {
+      "optional": true
+    },
+    "react-dom": {
+      "optional": true
+    },
+    "@tiptap/core": {
+      "optional": true
+    },
+    "@tiptap/pm": {
+      "optional": true
+    },
+    "@tiptap/react": {
       "optional": true
     }
   },

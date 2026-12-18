@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { EditorContent, EditorContext, useEditor } from '@tiptap/react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { EditorContent, EditorContext, useEditor, type Editor, type Extensions } from '@tiptap/react'
 import { L } from '../i18n.ts'
 import '../simple/components/tiptap-node/blockquote-node/blockquote-node.css'
 import '../simple/components/tiptap-node/code-block-node/code-block-node.css'
@@ -29,6 +29,14 @@ export interface TiptapMarkdownEditorProps {
   readonly onUploadImage?: (file: File) => Promise<string>
   readonly onChange: (markdown: string) => void
   readonly onQuoteToChat: (selectedText: string, instruction: string) => boolean
+  /** Additional Tiptap extensions merged into `createMarkdownExtensions`. */
+  readonly extraExtensions?: Extensions
+  /** Invoked when the underlying Tiptap Editor instance becomes ready or is destroyed (`null`). */
+  readonly onEditorReady?: (editor: Editor | null) => void
+  /** Optional extra controls rendered at the end of the editor toolbar. */
+  readonly toolbarSlot?: ReactNode
+  /** When true, renders a strict single-row compact formatting toolbar without wrapping. */
+  readonly compactToolbar?: boolean
 }
 
 interface MathEditState {
@@ -47,17 +55,38 @@ export function TiptapMarkdownEditor({
   onUploadImage,
   onChange,
   onQuoteToChat,
+  extraExtensions,
+  onEditorReady,
+  toolbarSlot,
+  compactToolbar = false,
 }: TiptapMarkdownEditorProps) {
   const containerRef = useRef<HTMLDivElement | null>(null)
-  const initialContentRef = useRef(content)
   const lastExternalRevisionRef = useRef(externalRevision)
   const lastSerializedRef = useRef<string>(content)
   const onChangeRef = useRef(onChange)
   const resolveImageRef = useRef(resolveImage)
   const onUploadImageRef = useRef(onUploadImage)
+  const onEditorReadyRef = useRef(onEditorReady)
   onChangeRef.current = onChange
   resolveImageRef.current = resolveImage
   onUploadImageRef.current = onUploadImage
+  onEditorReadyRef.current = onEditorReady
+
+  // Stabilize inline extraExtensions arrays when extension instances are unchanged.
+  const stableExtraExtensionsRef = useRef<Extensions | undefined>(extraExtensions)
+  const prevExtra = stableExtraExtensionsRef.current
+  const extraExtensionsChanged =
+    prevExtra !== extraExtensions &&
+    !(
+      prevExtra !== undefined &&
+      extraExtensions !== undefined &&
+      prevExtra.length === extraExtensions.length &&
+      prevExtra.every((ext, idx) => ext === extraExtensions[idx])
+    )
+  if (extraExtensionsChanged) {
+    stableExtraExtensionsRef.current = extraExtensions
+  }
+  const stableExtraExtensions = stableExtraExtensionsRef.current
 
   const [mathEdit, setMathEdit] = useState<MathEditState | null>(null)
 
@@ -84,8 +113,9 @@ export function TiptapMarkdownEditor({
           const latex = typeof node.attrs.latex === 'string' ? node.attrs.latex : ''
           setMathEdit({ kind, pos, latex })
         },
+        extraExtensions: stableExtraExtensions,
       }),
-    [uploadImage],
+    [uploadImage, stableExtraExtensions],
   )
 
   const editor = useEditor(
@@ -93,7 +123,7 @@ export function TiptapMarkdownEditor({
       immediatelyRender: false,
       shouldRerenderOnTransaction: false,
       extensions,
-      content: initialContentRef.current,
+      content: lastSerializedRef.current,
       contentType: 'markdown',
       editorProps: {
         attributes: {
@@ -155,7 +185,7 @@ export function TiptapMarkdownEditor({
         try {
           lastSerializedRef.current = instance.getMarkdown()
         } catch {
-          lastSerializedRef.current = initialContentRef.current
+          /* keep lastSerializedRef.current */
         }
       },
       onUpdate: ({ editor: instance, transaction }) => {
@@ -168,6 +198,17 @@ export function TiptapMarkdownEditor({
     },
     [extensions],
   )
+
+  useEffect(() => {
+    if (editor === null || editor.isDestroyed) {
+      onEditorReadyRef.current?.(null)
+      return
+    }
+    onEditorReadyRef.current?.(editor)
+    return () => {
+      onEditorReadyRef.current?.(null)
+    }
+  }, [editor])
 
   // Apply external content updates smoothly in-place without unmounting or flickering.
   useEffect(() => {
@@ -202,7 +243,13 @@ export function TiptapMarkdownEditor({
   return (
     <div ref={containerRef} className="simple-editor-wrapper">
       <EditorContext.Provider value={{ editor }}>
-        {showToolbar && <SimpleToolbar onUploadImage={uploadImage} />}
+        {showToolbar && (
+          <SimpleToolbar
+            onUploadImage={uploadImage}
+            toolbarSlot={toolbarSlot}
+            compact={compactToolbar}
+          />
+        )}
 
         <TableContextBar editor={editor} />
 

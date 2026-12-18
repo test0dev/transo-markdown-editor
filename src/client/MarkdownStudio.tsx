@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ExportFormat, MarkdownFileEntry } from '../shared/protocol.ts'
 import {
   buildAssetImageUrl,
-  consumeWorkspaceEvents,
   deleteWorkspaceMarkdownFile,
   exportMarkdownDownload,
   exportMarkdownToWorkspace,
@@ -21,10 +20,13 @@ import {
   insertSelectionQuoteIntoChat,
   type SessionInputActionsLike,
 } from './quote.ts'
+import { desktopUpdates, watchWorkspace } from './workspace-watch.ts'
+import { readUpdateDraft, storeUpdateDraft } from './update-draft.ts'
 import css from './studio.module.css'
 
 export interface SidebarTabInfoLike {
   readonly tab: {
+    readonly visible?: boolean
     readonly contentId?: string
     readonly navigation?: { readonly address?: string }
   }
@@ -175,6 +177,7 @@ function formatBytes(bytes: number): string {
 
 export function MarkdownStudio({ sessionId, inputActions, useTabInfo }: MarkdownStudioProps) {
   const tabInfo = useTabInfo?.()
+  const visible = tabInfo?.tab.visible ?? true
   const tabAddress = tabInfo?.tab.navigation?.address ?? tabInfo?.tab.contentId
   const addressedFile = useMemo(() => parseSessionFileAddress(tabAddress), [tabAddress])
   const effectiveSessionId = addressedFile?.sessionId ?? sessionId
@@ -213,6 +216,9 @@ export function MarkdownStudio({ sessionId, inputActions, useTabInfo }: Markdown
   const contentRef = useRef('')
   const diskVersionRef = useRef<string | undefined>(undefined)
   const dirtyRef = useRef(false)
+  const checkpointRef = useRef(false)
+  const readId = useRef(0)
+  const openingFile = useRef(false)
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const savingRef = useRef(false)
   const pendingFlushRef = useRef(false)
@@ -237,6 +243,16 @@ export function MarkdownStudio({ sessionId, inputActions, useTabInfo }: Markdown
     if (saveTimerRef.current !== null) clearTimeout(saveTimerRef.current)
     if (toastTimerRef.current !== null) clearTimeout(toastTimerRef.current)
   }, [])
+
+  const checkpoint = useCallback(() => {
+    const path = activePathRef.current
+    const version = diskVersionRef.current
+    if (path === null || version === undefined || !dirtyRef.current) return
+    checkpointRef.current = true
+    if (!storeUpdateDraft(effectiveSessionId, path, { version, content: contentRef.current })) {
+      showToast(L('无法暂存草稿，请在重启前确认已保存。', 'Cannot keep a draft. Check that the file is saved before restarting.'))
+    }
+  }, [effectiveSessionId, showToast])
 
   const saveNow = useCallback(
     async (options: { force?: boolean } = {}): Promise<boolean> => {
@@ -273,9 +289,14 @@ export function MarkdownStudio({ sessionId, inputActions, useTabInfo }: Markdown
         setExternalConflict(false)
         if (contentRef.current === snapshotContent) {
           dirtyRef.current = false
+          if (checkpointRef.current) {
+            storeUpdateDraft(effectiveSessionId, targetPath, undefined)
+            checkpointRef.current = false
+          }
           setSaveState('saved')
         } else {
           // User kept typing while save was in flight; schedule one more flush.
+          if (checkpointRef.current) checkpoint()
           dirtyRef.current = true
           setSaveState('dirty')
           pendingFlushRef.current = true
@@ -295,39 +316,63 @@ export function MarkdownStudio({ sessionId, inputActions, useTabInfo }: Markdown
       }
       return res.ok
     },
-    [effectiveSessionId],
+    [effectiveSessionId, checkpoint],
   )
 
   const openFile = useCallback(
-    async (targetPath: string, options: { silent?: boolean } = {}) => {
-      if (activePathRef.current !== null && activePathRef.current !== targetPath && dirtyRef.current) {
-        await saveNow()
+    async (targetPath: string, options: { signal?: AbortSignal; discardDraft?: boolean } = {}) => {
+      const silent = options.signal !== undefined
+      if (silent && openingFile.current) return
+      if (!silent && dirtyRef.current && !options.discardDraft) {
+        if (activePathRef.current === targetPath || !await saveNow() || dirtyRef.current) return
       }
-      if (options.silent !== true) setFileLoading(true)
-      setErrorMessage(null)
-      const res = await readWorkspaceMarkdownFile(effectiveSessionId, targetPath)
-      if (options.silent !== true) setFileLoading(false)
+      const beforeRead = contentRef.current
+      const id = ++readId.current
+      const version = diskVersionRef.current
+      if (!silent) {
+        openingFile.current = true
+        setFileLoading(true)
+        setErrorMessage(null)
+      }
+      const res = await readWorkspaceMarkdownFile(effectiveSessionId, targetPath, options.signal)
+      if (options.signal?.aborted || id !== readId.current) return
+      if (!silent) {
+        openingFile.current = false
+        setFileLoading(false)
+        if (dirtyRef.current && contentRef.current !== beforeRead) return
+      }
       if (!res.ok) {
-        if (res.error.code !== 'aborted') {
-          setErrorMessage(res.error.message)
-        }
+        if (res.error.code !== 'aborted') setErrorMessage(res.error.message)
         return
       }
-      activePathRef.current = res.data.path
-      contentRef.current = res.data.content
-      diskVersionRef.current = res.data.version
-      dirtyRef.current = false
-      setActivePath(res.data.path)
-      setContent(res.data.content)
-      setDiskVersion(res.data.version)
-      setExternalRevision(rev => rev + 1)
-      if (options.silent !== true) {
-        setAssetEpoch(epoch => epoch + 1)
+      if (silent) {
+        // Recheck after the read: typing, a completed save or a tab switch can race it.
+        if (activePathRef.current !== targetPath || diskVersionRef.current !== version || res.data.version === version) return
+        if (dirtyRef.current || savingRef.current) {
+          if (res.data.content !== contentRef.current) setExternalConflict(true)
+          return
+        }
       }
-      setExternalConflict(false)
-      setSaveState(options.silent === true ? 'synced' : 'saved')
+      const draft = silent ? undefined : readUpdateDraft(effectiveSessionId, res.data.path)
+      const restore = draft && !options.discardDraft && draft.content !== res.data.content
+      if (draft && !restore) storeUpdateDraft(effectiveSessionId, res.data.path, undefined)
+      const nextContent = restore ? draft.content : res.data.content
+      const nextVersion = restore ? draft.version : res.data.version
+      activePathRef.current = res.data.path
+      contentRef.current = nextContent
+      diskVersionRef.current = nextVersion
+      dirtyRef.current = Boolean(restore)
+      checkpointRef.current = Boolean(restore)
+      setActivePath(res.data.path)
+      setContent(nextContent)
+      setDiskVersion(nextVersion)
+      setExternalRevision(rev => rev + 1)
+      if (!silent) setAssetEpoch(epoch => epoch + 1)
+      setExternalConflict(nextVersion !== res.data.version)
+      setSaveState(restore ? 'dirty' : silent ? 'synced' : 'saved')
+      if (restore) showToast(L('已恢复重启前未保存的草稿。', 'Restored an unsaved draft from before restart.'))
     },
-    [effectiveSessionId, saveNow],
+    [effectiveSessionId, saveNow, showToast],
   )
 
   const refreshFiles = useCallback(
@@ -352,6 +397,10 @@ export function MarkdownStudio({ sessionId, inputActions, useTabInfo }: Markdown
 
   // Initial load on session mount / session switch / direct `.md` resource tab open.
   useEffect(() => {
+    readId.current++
+    openingFile.current = false
+    setFileLoading(false)
+    checkpointRef.current = false
     activePathRef.current = null
     setActivePath(null)
     setContent('')
@@ -369,61 +418,36 @@ export function MarkdownStudio({ sessionId, inputActions, useTabInfo }: Markdown
     }
   }, [effectiveSessionId, addressedPath, openFile, refreshFiles])
 
-  // Live SSE watcher for external edits (e.g. when the AI agent in the left chat updates the file).
-  useEffect(() => {
-    const controller = new AbortController()
-    let retryTimer: ReturnType<typeof setTimeout> | undefined
-    let closed = false
-    let hasConnectedOnce = false
-
-    const connect = async (): Promise<void> => {
-      while (!closed && !controller.signal.aborted) {
-        try {
-          await consumeWorkspaceEvents(effectiveSessionId, controller.signal, (event) => {
-            if (event.type === 'hello') {
-              if (hasConnectedOnce) {
-                setAssetRevisions({})
-                setAssetEpoch(epoch => epoch + 1)
-              }
-              hasConnectedOnce = true
-              return
-            }
-            if (event.type === 'tree-changed') {
-              void refreshFiles(false)
-              return
-            }
-            if (event.type === 'asset-changed') {
-              setAssetRevisions(prev =>
-                prev[event.path] === event.version ? prev : { ...prev, [event.path]: event.version },
-              )
-              return
-            }
-            if (event.type === 'file-changed') {
-              if (activePathRef.current !== event.path) return
-              if (diskVersionRef.current === event.version) return
-              if (dirtyRef.current) {
-                setExternalConflict(true)
-              } else {
-                void openFile(event.path, { silent: true })
-              }
-            }
-          })
-        } catch {
-          if (closed || controller.signal.aborted) return
+  useEffect(() => watchWorkspace(
+    effectiveSessionId,
+    visible,
+    desktopUpdates(),
+    installing => {
+      if (installing) checkpoint()
+      if (dirtyRef.current) void saveNow()
+    },
+    (event, signal) => {
+      if (event.type === 'hello') {
+        // A hidden tab can miss file, directory and embedded chart changes.
+        const path = activePathRef.current
+        if (path !== null) {
+          setAssetRevisions({})
+          setAssetEpoch(epoch => epoch + 1)
+          void openFile(path, { signal })
         }
-        await new Promise<void>((resolve) => {
-          retryTimer = setTimeout(resolve, 2500)
-        })
+        void refreshFiles(false)
+      } else if (event.type === 'tree-changed') {
+        void refreshFiles(false)
+      } else if (event.type === 'asset-changed') {
+        setAssetRevisions(prev =>
+          prev[event.path] === event.version ? prev : { ...prev, [event.path]: event.version },
+        )
+      } else if (event.type === 'file-changed' && activePathRef.current === event.path
+          && diskVersionRef.current !== event.version) {
+        void openFile(event.path, { signal })
       }
-    }
-
-    void connect()
-    return () => {
-      closed = true
-      if (retryTimer !== undefined) clearTimeout(retryTimer)
-      controller.abort()
-    }
-  }, [effectiveSessionId, openFile, refreshFiles])
+    },
+  ), [effectiveSessionId, visible, openFile, refreshFiles, checkpoint, saveNow])
 
   // Close export dropdown on outside click or Escape key.
   useEffect(() => {
@@ -464,6 +488,7 @@ export function MarkdownStudio({ sessionId, inputActions, useTabInfo }: Markdown
       contentRef.current = nextMarkdown
       setContent(nextMarkdown)
       dirtyRef.current = true
+      if (checkpointRef.current) checkpoint()
       setSaveState('dirty')
       if (saveTimerRef.current !== null) clearTimeout(saveTimerRef.current)
       saveTimerRef.current = setTimeout(() => {
@@ -471,7 +496,7 @@ export function MarkdownStudio({ sessionId, inputActions, useTabInfo }: Markdown
         void saveNow()
       }, AUTO_SAVE_DELAY_MS)
     },
-    [saveNow],
+    [saveNow, checkpoint],
   )
 
   const handleCreateFile = useCallback(async () => {
@@ -516,7 +541,7 @@ export function MarkdownStudio({ sessionId, inputActions, useTabInfo }: Markdown
       setErrorMessage(null)
       try {
         if (activePathRef.current === file.path && dirtyRef.current) {
-          await saveNow()
+          if (!await saveNow() || dirtyRef.current) return
         }
         const res = await renameWorkspaceMarkdownFile(effectiveSessionId, file.path, toPath)
         if (!res.ok) {
@@ -559,6 +584,8 @@ export function MarkdownStudio({ sessionId, inputActions, useTabInfo }: Markdown
             clearTimeout(saveTimerRef.current)
             saveTimerRef.current = null
           }
+          if (checkpointRef.current) storeUpdateDraft(effectiveSessionId, file.path, undefined)
+          checkpointRef.current = false
           dirtyRef.current = false
           activePathRef.current = null
           setActivePath(null)
@@ -846,7 +873,7 @@ export function MarkdownStudio({ sessionId, inputActions, useTabInfo }: Markdown
             <button
               type="button"
               className={css.primaryBtn}
-              onClick={() => { void openFile(activePath) }}
+              onClick={() => { void openFile(activePath, { discardDraft: true }) }}
             >
               {L('加载最新版本', 'Load Latest')}
             </button>
